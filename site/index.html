@@ -82,7 +82,7 @@
   /* ---- lista: tabela no computador, cartões no celular ---- */
   .cab, .item {
     display: grid; align-items: center; gap: 12px;
-    grid-template-columns: 34px minmax(220px, 1fr) 92px 86px 92px 96px 170px 112px;
+    grid-template-columns: 30px minmax(200px, 1fr) 84px 80px 84px 80px 86px 150px 112px;
   }
   .cab {
     font-size: 12px; color: var(--text-2); padding: 6px 12px;
@@ -115,6 +115,7 @@
   .b-linear      { color: var(--lin); background: var(--lin-bg); }
   .b-esfriando   { color: var(--esf); background: var(--esf-bg); }
   .b-espera      { color: var(--text-2); background: transparent; border: 1px dashed var(--line); font-weight: 500; }
+  .b-pouco_volume { color: var(--text-2); background: transparent; border: 1px dashed var(--line); font-weight: 500; }
   .b-salto       { color: var(--text-2); background: transparent; border: 1px solid var(--line); font-weight: 500; }
   .b-estreia     { color: var(--novo); background: var(--novo-bg); margin-left: 6px; }
 
@@ -145,17 +146,18 @@
   @media (max-width: 900px) {
     .cab { display: none; }
     .item {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       grid-template-areas:
-        "titulo titulo titulo titulo"
-        "votos  hoje   media  cresc"
-        "curva  curva  curva  curva";
+        "titulo titulo titulo"
+        "acel   cresc  hoje"
+        "votos  media  ."
+        "curva  curva  curva";
       row-gap: 8px; column-gap: 8px; padding: 12px; align-items: start;
     }
     .pos { display: none; }
     .titulo { grid-area: titulo; }
     .c-votos { grid-area: votos; } .c-hoje { grid-area: hoje; }
-    .c-media { grid-area: media; } .c-cresc { grid-area: cresc; }
+    .c-media { grid-area: media; } .c-cresc { grid-area: cresc; } .c-acel { grid-area: acel; }
     .curva { grid-area: curva; }
     .c-classe { display: none; }
     .titulo .classe-celular { display: inline-flex; margin: 4px 0 0; }
@@ -185,6 +187,7 @@
       <option value="serie">Só séries</option>
     </select>
     <select id="ordem" aria-label="Ordenar por">
+      <option value="aceleracao">Mais acelerou (vs. o normal do título)</option>
       <option value="cresc_pct">Maior crescimento na semana (%)</option>
       <option value="cresc_hoje_pct">Maior crescimento hoje (%)</option>
       <option value="novos_semana">Mais votos novos na semana</option>
@@ -197,6 +200,7 @@
       <button class="chip" data-classe="acelerando" aria-pressed="false">Acelerando</button>
       <button class="chip" data-classe="linear" aria-pressed="false">Linear</button>
       <button class="chip" data-classe="esfriando" aria-pressed="false">Esfriando</button>
+      <button class="chip" data-classe="pouco_volume" aria-pressed="false">Pouco volume</button>
     </div>
     <label class="check"><input type="checkbox" id="estreias"> Só estreias</label>
   </div>
@@ -210,6 +214,7 @@
     <button data-ordem="novos_hoje">Novos hoje</button>
     <button data-ordem="novos_semana">Média/dia (7d)</button>
     <button data-ordem="cresc_pct">Cresc. semana</button>
+    <button data-ordem="aceleracao">Aceleração</button>
     <span class="esq">Votos novos por dia</span>
     <span class="esq">Tendência</span>
   </div>
@@ -221,13 +226,16 @@
       <li><b>Votos novos hoje</b>: quantos votos o título ganhou desde a última atualização do IMDb.</li>
       <li><b>Média/dia (7d)</b>: média de votos novos por dia nos últimos 7 dias.</li>
       <li><b>Crescimento na semana</b>: votos ganhos em 7 dias em relação ao que o título tinha antes. É o que coloca uma série pequena que está estourando acima de uma grande que ganha o mesmo número de votos.</li>
+      <li><b>Aceleração</b>: quantas vezes mais votos por dia o título ganhou nesta semana do que no seu ritmo normal das semanas anteriores (até 4). <b>×10</b> quer dizer dez vezes o normal. É o melhor sinal de que algo está estourando: um filme antigo que voltou a ser assistido aparece aqui, e um lançamento que cresce sempre no mesmo ritmo não. Precisa de 14 dias de histórico; títulos que nem eram acompanhados antes contam como ritmo normal quase zero.</li>
+      <li><b>Séries</b>: os votos incluem os dos episódios, que reagem mais cedo a uma temporada nova.</li>
       <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
-      <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias:
+      <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias. Ela desconta o movimento geral do IMDb em cada dia (fins de semana e feriados têm mais votos para todo mundo):
         <ul>
           <li><span class="badge b-exponencial">▲▲ Exponencial</span> ganha uma proporção parecida a mais a cada dia, de forma regular.</li>
           <li><span class="badge b-acelerando">▲ Acelerando</span> ganha mais votos por dia do que no começo da semana, mas sem padrão regular.</li>
           <li><span class="badge b-linear">■ Linear</span> ganha mais ou menos o mesmo tanto todo dia.</li>
           <li><span class="badge b-esfriando">▼ Esfriando</span> ganha menos votos por dia do que no começo da semana.</li>
+          <li><span class="badge b-pouco_volume">pouco volume</span> ganha poucos votos por dia; nesse nível a curva sobe e desce por acaso, então não dá para classificar.</li>
         </ul>
       </li>
       <li><span class="badge b-salto">salto de 1 dia</span> quase todo o crescimento veio de um único dia (episódio novo, notícia, polêmica). A tendência ignora esse dia, mas o título continua no ranking.</li>
@@ -259,11 +267,12 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CLASSES = {
     exponencial: '▲▲ Exponencial', acelerando: '▲ Acelerando',
-    linear: '■ Linear', esfriando: '▼ Esfriando'
+    linear: '■ Linear', esfriando: '▼ Esfriando', pouco_volume: 'pouco volume'
   };
+  const acel = v => v === null || v === undefined ? '—' : '×' + (v >= 10 ? fmt.format(Math.round(v)) : fmt1.format(v));
   const SERIES = new Set(['Série', 'Minissérie']);
 
-  const estado = { busca: '', tipo: '', ordem: 'cresc_pct', classe: '', estreias: false };
+  const estado = { busca: '', tipo: '', ordem: 'aceleracao', classe: '', estreias: false };
   let dados = null;
 
   function badgeClasse(t, extra = '') {
@@ -342,7 +351,8 @@
 
   function linhaHTML(t) {
     const anos = t.ano ? (t.ano_fim && t.ano_fim !== t.ano ? `${t.ano}–${t.ano_fim}` : `${t.ano}`) : '';
-    const meta = [t.tipo, anos, (t.generos || []).slice(0, 3).join(', '), t.nota ? `★ ${fmt1.format(t.nota)}` : '']
+    const meta = [t.tipo, anos, (t.generos || []).slice(0, 3).join(', '), t.nota ? `★ ${fmt1.format(t.nota)}` : '',
+                  t.episodios ? `votos incluem ${fmt.format(t.episodios)} episódios` : '']
       .filter(Boolean).join(' · ');
     const janela = t.dias_janela < 7 ? ` title="Estimativa com ${t.dias_janela} dia(s) de histórico"` : '';
     return `
@@ -355,7 +365,8 @@
       <div class="num c-votos"><span class="rot">Votos</span>${fmt.format(t.votos)}</div>
       <div class="num c-hoje"><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
       <div class="num c-media"${janela}><span class="rot">Média/dia</span>${fmt.format(Math.round(t.media_7d))}<small>+${fmt.format(t.novos_semana)}/sem${t.dias_janela < 7 ? '*' : ''}</small></div>
-      <div class="num c-cresc forte"${janela}><span class="rot">Cresc. 7d</span>${pct(t.cresc_pct)}</div>
+      <div class="num c-cresc"${janela}><span class="rot">Cresc. 7d</span>${pct(t.cresc_pct)}</div>
+      <div class="num c-acel forte" title="${t.aceleracao === null ? 'Precisa de 14 dias de histórico' : `Ritmo desta semana: ${fmt1.format(t.ritmo_recente)} votos/dia · normal: ${fmt1.format(t.ritmo_normal)} votos/dia`}"><span class="rot">Aceleração</span>${acel(t.aceleracao)}</div>
       <div class="curva">${curvaSVG(aparar(t.curva))}</div>
       <div class="c-classe">${badgeClasse(t)}</div>`;
   }
@@ -370,7 +381,8 @@
       if (q && !(t.titulo.toLowerCase().includes(q) || (t.original || '').toLowerCase().includes(q))) return false;
       return true;
     });
-    lista.sort((a, b) => b[estado.ordem] - a[estado.ordem]);
+    const val = t => t[estado.ordem] === null || t[estado.ordem] === undefined ? -Infinity : t[estado.ordem];
+    lista.sort((a, b) => (val(b) - val(a)) || (b.cresc_pct - a.cresc_pct));
     return lista;
   }
 
@@ -383,7 +395,7 @@
     const mostrados = dados.titulos.length;
     document.getElementById('contagem').textContent =
       `${fmt.format(lista.length)} título(s) na lista` +
-      (total > mostrados ? ` · a página mostra os ${fmt.format(mostrados)} que mais cresceram de ${fmt.format(total)} que passaram no filtro` : '');
+      (total > mostrados ? ` · a página mostra os ${fmt.format(mostrados)} primeiros do ranking, de ${fmt.format(total)} que passaram no filtro` : '');
     if (!lista.length) {
       el.innerHTML = `<div class="vazio">${dados.titulos.length ? 'Nenhum título com esses filtros.' : 'Ainda não há ranking. Ele aparece depois da segunda atualização.'}</div>`;
       return;
@@ -418,6 +430,16 @@
       html += `<tr><td>${fmt.format(fx.de)}${fx.ate ? '–' + fmt.format(fx.ate) : '+'}</td><td>${fmt.format(fx.titulos)}</td><td>${fmt1.format(fx.mediana_novos_semana)}</td><td>${fmt1.format(fx.p90_novos_semana)}</td></tr>`;
     });
     html += '</table></div>';
+    if (dados.volume_diario && dados.volume_diario.length) {
+      const dia = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+      html += `<p>Votos novos no IMDb por dia (todos os títulos acompanhados). “Fator” é o dia comparado a um dia normal; a tendência e a aceleração descontam isso.</p>
+        <div class="tabela-rolavel"><table><tr><th>Dia</th><th>Votos novos</th><th>Fator</th></tr>`;
+      dados.volume_diario.slice().reverse().forEach(v => {
+        const d = new Date(v.data + 'T12:00:00Z');
+        html += `<tr><td>${dia[d.getUTCDay()]} ${fmtData(v.data).slice(0, 5)}</td><td>${fmt.format(v.votos)}</td><td>${fmt.format(v.fator)}</td></tr>`;
+      });
+      html += '</table></div>';
+    }
     document.getElementById('diag-conteudo').innerHTML = html;
     document.getElementById('diag').hidden = false;
   }
@@ -425,15 +447,18 @@
   function cabecalho() {
     const sub = document.getElementById('sub');
     sub.textContent = `Filmes e séries ganhando votos mais rápido · dados do IMDb de ${fmtData(dados.data_imdb)} · ${dados.fotos} dia(s) de histórico`;
+    estado.ordem = dados.ordem_padrao || 'cresc_pct';
+    document.getElementById('ordem').value = estado.ordem;
     const aviso = document.getElementById('aviso');
     const faltam = dados.filtros.dias_minimos_classificacao + 1 - dados.fotos;
+    const partes = [];
     if (dados.fotos < 2) {
-      aviso.innerHTML = '<strong>Primeira foto dos votos guardada.</strong> O ranking aparece depois da próxima atualização, amanhã.';
-      aviso.hidden = false;
-    } else if (faltam > 0) {
-      aviso.innerHTML = `<strong>Histórico ainda curto.</strong> Os números “por semana” são estimados a partir dos dias que já existem (marcados com *). A tendência (exponencial, linear…) aparece em ${faltam} dia(s).`;
-      aviso.hidden = false;
+      partes.push('<strong>Primeira foto dos votos guardada.</strong> O ranking aparece depois da próxima atualização, amanhã.');
+    } else {
+      if (faltam > 0) partes.push(`<strong>Histórico ainda curto.</strong> Os números “por semana” são estimados a partir dos dias que já existem (marcados com *). A tendência (exponencial, linear…) aparece em ${faltam} dia(s).`);
+      if (!dados.aceleracao_disponivel) partes.push(`A coluna <b>Aceleração</b> aparece em ${dados.dias_para_aceleracao} dia(s); até lá o ranking usa o crescimento na semana.`);
     }
+    if (partes.length) { aviso.innerHTML = partes.join('<br>'); aviso.hidden = false; }
   }
 
   // controles
