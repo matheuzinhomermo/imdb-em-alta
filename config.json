@@ -5,15 +5,24 @@
   "min_votos_novos_semana": 50,
 
   "tipos": ["movie", "tvSeries", "tvMiniSeries"],
+  "somar_votos_dos_episodios": true,
 
   "estreia_dias": 180,
 
   "classificacao": {
     "dias_minimos": 7,
+    "classificar_a_partir_de_votos_dia": 20,
     "esfriando_abaixo_de": 0.8,
     "linear_ate": 1.25,
     "exponencial_crescimento_diario_min": 0.08,
     "exponencial_regularidade_min": 0.6
+  },
+
+  "aceleracao": {
+    "dias_recentes": 7,
+    "dias_base_min": 7,
+    "dias_base_max": 28,
+    "suavizacao_votos_dia": 10
   },
 
   "max_titulos_na_pagina": 400,
