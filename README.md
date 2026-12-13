@@ -47,7 +47,9 @@ Troque `SEU-USUARIO` pelo seu nome de usuário do GitHub. No celular, abra o lin
 - **Dia 8:** aparecem as tendências (exponencial, acelerando, linear, esfriando).
 - **Curva:** vai se completando até chegar a 30 dias.
 
-A atualização roda sozinha todo dia às 8h23 (horário de Brasília). Não depende do seu computador.
+A atualização roda sozinha todo dia às 8h23 e às 18h23 (horário de Brasília). Não depende do seu computador.
+
+- **Dia 15:** aparece a coluna **Aceleração** (ritmo desta semana contra o normal do título), que passa a ser a ordem padrão do ranking.
 
 ## Mudar os filtros
 
@@ -59,8 +61,10 @@ Na página, a seção **Sobre os filtros** mostra quantos títulos passariam com
 
 Outras opções do `config.json`:
 - `tipos`: quais tipos entram (`movie` = filme, `tvSeries` = série, `tvMiniSeries` = minissérie; dá para incluir `tvMovie`, `tvSpecial`).
+- `somar_votos_dos_episodios`: nas séries, soma os votos dos episódios (`true`) ou usa só os da página da série (`false`).
 - `estreia_dias`: até quantos dias depois do ano de lançamento conta como estreia.
-- `classificacao`: os limites que separam exponencial, acelerando, linear e esfriando.
+- `classificacao`: os limites que separam exponencial, acelerando, linear e esfriando. `classificar_a_partir_de_votos_dia` é o mínimo de votos por dia para classificar; abaixo disso aparece “pouco volume”.
+- `aceleracao`: quantos dias contam como “esta semana” e como “ritmo normal”. `suavizacao_votos_dia` evita que um título com quase zero de ritmo normal ganhe uma aceleração absurda com meia dúzia de votos.
 
 ## Se algo der errado
 
@@ -70,7 +74,8 @@ Outras opções do `config.json`:
 
 ## Como funciona (para curiosos)
 
-- `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos) e `title.basics.tsv.gz` (nomes e tipos), guarda a foto do dia e calcula tudo.
+- `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos), `title.basics.tsv.gz` (nomes e tipos) e `title.episode.tsv.gz` (episódios de cada série), guarda a foto do dia e calcula tudo.
+- A tendência e a aceleração descontam o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando.
 - O histórico fica no branch `dados` do repositório, um arquivo por dia, por até 120 dias. Ele é regravado num único commit, para o repositório não crescer sem parar.
 - `site/index.html` é a página; ela lê `dados.json`, gerado a cada atualização.
 - `.github/workflows/atualizar.yml` é o agendamento diário.
