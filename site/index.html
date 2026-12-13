@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IMDb em alta</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4;
+    --surface: #ffffff;
+    --line: #e4e4e0;
+    --text: #191919;
+    --text-2: #666666;
+    --serie: #257de0;
+    --serie-area: rgba(37, 125, 224, .12);
+    --janela: rgba(0, 0, 0, .045);
+    --exp: #dc3c3d;      --exp-bg: #fde8e8;
+    --acel: #b86e00;     --acel-bg: #fff1d6;
+    --lin: #555555;      --lin-bg: #ececea;
+    --esf: #1f63b4;      --esf-bg: #e3eefb;
+    --novo: #6a4ce2;     --novo-bg: #ece8fc;
+    --focus: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #101010;
+      --surface: #191919;
+      --line: #2c2c2c;
+      --text: #efefef;
+      --text-2: #9c9c9c;
+      --serie: #338ced;
+      --serie-area: rgba(51, 140, 237, .18);
+      --janela: rgba(255, 255, 255, .05);
+      --exp: #ff8a8a;      --exp-bg: #3a1c1c;
+      --acel: #fbb315;     --acel-bg: #3a2c0c;
+      --lin: #bdbdbd;      --lin-bg: #2a2a2a;
+      --esf: #7db4f5;      --esf-bg: #16273d;
+      --novo: #b3a6f5;     --novo-bg: #251f42;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .pagina { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+  header h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--text-2); }
+  .aviso {
+    margin: 14px 0 0; padding: 10px 14px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--text-2);
+  }
+  .aviso strong { color: var(--text); }
+
+  .controles {
+    background: var(--bg);
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 12px 0; margin-top: 10px; border-bottom: 1px solid var(--line);
+  }
+  .controles input[type=search], .controles select {
+    font: inherit; color: var(--text); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 36px;
+  }
+  .controles input[type=search] { flex: 1 1 200px; min-width: 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font: inherit; font-size: 13px; cursor: pointer; color: var(--text-2);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 11px; min-height: 32px;
+  }
+  .chip[aria-pressed=true] { color: var(--text); border-color: var(--text); font-weight: 600; }
+  .controles label.check { display: flex; gap: 6px; align-items: center; color: var(--text-2); font-size: 14px; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .contagem { color: var(--text-2); font-size: 13px; margin: 10px 0 6px; }
+
+  /* ---- lista: tabela no computador, cartões no celular ---- */
+  .cab, .item {
+    display: grid; align-items: center; gap: 12px;
+    grid-template-columns: 34px minmax(220px, 1fr) 92px 86px 92px 96px 170px 112px;
+  }
+  .cab {
+    font-size: 12px; color: var(--text-2); padding: 6px 12px;
+    text-transform: uppercase; letter-spacing: .03em;
+  }
+  .cab button {
+    all: unset; cursor: pointer; text-align: right; display: block;
+  }
+  .cab button[aria-sort] { color: var(--text); font-weight: 700; }
+  .cab .esq { text-align: left; }
+  .item {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 6px;
+  }
+  .pos { color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .titulo a { color: var(--text); font-weight: 600; text-decoration: none; }
+  .titulo a:hover { text-decoration: underline; }
+  .meta { color: var(--text-2); font-size: 13px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .num small { display: block; color: var(--text-2); font-size: 12px; }
+  .num .rot { display: none; }
+  .forte { font-weight: 700; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px;
+  }
+  .b-exponencial { color: var(--exp); background: var(--exp-bg); }
+  .b-acelerando  { color: var(--acel); background: var(--acel-bg); }
+  .b-linear      { color: var(--lin); background: var(--lin-bg); }
+  .b-esfriando   { color: var(--esf); background: var(--esf-bg); }
+  .b-espera      { color: var(--text-2); background: transparent; border: 1px dashed var(--line); font-weight: 500; }
+  .b-salto       { color: var(--text-2); background: transparent; border: 1px solid var(--line); font-weight: 500; }
+  .b-estreia     { color: var(--novo); background: var(--novo-bg); margin-left: 6px; }
+
+  .curva { position: relative; }
+  .curva svg { display: block; width: 100%; height: 40px; overflow: visible; }
+  .dica {
+    position: absolute; bottom: 46px; transform: translateX(-50%); pointer-events: none;
+    background: var(--text); color: var(--surface); font-size: 12px; white-space: nowrap;
+    padding: 4px 8px; border-radius: 6px; display: none; z-index: 3;
+  }
+
+  .vazio { text-align: center; color: var(--text-2); padding: 40px 10px; }
+
+  details {
+    margin-top: 22px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 14px;
+  }
+  summary { cursor: pointer; font-weight: 600; }
+  details p, details li { color: var(--text-2); }
+  details table { border-collapse: collapse; font-size: 13px; margin: 8px 0; font-variant-numeric: tabular-nums; }
+  details th, details td { border: 1px solid var(--line); padding: 4px 8px; text-align: right; }
+  details th { color: var(--text-2); font-weight: 600; }
+  details td.atual { font-weight: 700; color: var(--text); outline: 2px solid var(--serie); outline-offset: -2px; }
+  .tabela-rolavel { overflow-x: auto; }
+  footer { margin-top: 26px; color: var(--text-2); font-size: 12px; }
+  footer a { color: inherit; }
+
+  @media (max-width: 900px) {
+    .cab { display: none; }
+    .item {
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-areas:
+        "titulo titulo titulo titulo"
+        "votos  hoje   media  cresc"
+        "curva  curva  curva  curva";
+      row-gap: 8px; column-gap: 8px; padding: 12px; align-items: start;
+    }
+    .pos { display: none; }
+    .titulo { grid-area: titulo; }
+    .c-votos { grid-area: votos; } .c-hoje { grid-area: hoje; }
+    .c-media { grid-area: media; } .c-cresc { grid-area: cresc; }
+    .curva { grid-area: curva; }
+    .c-classe { display: none; }
+    .titulo .classe-celular { display: inline-flex; margin: 4px 0 0; }
+    .num { text-align: left; }
+    .num .rot { display: block; font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .02em; }
+    .titulo .n { color: var(--text-2); font-weight: 500; margin-right: 4px; }
+  }
+  @media (min-width: 901px) {
+    .controles { position: sticky; top: 0; z-index: 5; }
+    .titulo .classe-celular, .titulo .n { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <h1>IMDb em alta</h1>
+    <p id="sub">Carregando…</p>
+    <div class="aviso" id="aviso" hidden></div>
+  </header>
+
+  <div class="controles" role="search">
+    <input type="search" id="busca" placeholder="Buscar título…" aria-label="Buscar título">
+    <select id="tipo" aria-label="Tipo">
+      <option value="">Filmes e séries</option>
+      <option value="filme">Só filmes</option>
+      <option value="serie">Só séries</option>
+    </select>
+    <select id="ordem" aria-label="Ordenar por">
+      <option value="cresc_pct">Maior crescimento na semana (%)</option>
+      <option value="cresc_hoje_pct">Maior crescimento hoje (%)</option>
+      <option value="novos_semana">Mais votos novos na semana</option>
+      <option value="novos_hoje">Mais votos novos hoje</option>
+      <option value="votos">Mais votos no total</option>
+    </select>
+    <div class="chips" id="chips" aria-label="Tendência">
+      <button class="chip" data-classe="" aria-pressed="true">Todas</button>
+      <button class="chip" data-classe="exponencial" aria-pressed="false">Exponencial</button>
+      <button class="chip" data-classe="acelerando" aria-pressed="false">Acelerando</button>
+      <button class="chip" data-classe="linear" aria-pressed="false">Linear</button>
+      <button class="chip" data-classe="esfriando" aria-pressed="false">Esfriando</button>
+    </div>
+    <label class="check"><input type="checkbox" id="estreias"> Só estreias</label>
+  </div>
+
+  <div class="contagem" id="contagem"></div>
+
+  <div class="cab" role="row">
+    <span>#</span>
+    <span class="esq">Título</span>
+    <button data-ordem="votos">Votos</button>
+    <button data-ordem="novos_hoje">Novos hoje</button>
+    <button data-ordem="novos_semana">Média/dia (7d)</button>
+    <button data-ordem="cresc_pct">Cresc. semana</button>
+    <span class="esq">Votos novos por dia</span>
+    <span class="esq">Tendência</span>
+  </div>
+  <div id="lista"></div>
+
+  <details>
+    <summary>Como ler esta página</summary>
+    <ul>
+      <li><b>Votos novos hoje</b>: quantos votos o título ganhou desde a última atualização do IMDb.</li>
+      <li><b>Média/dia (7d)</b>: média de votos novos por dia nos últimos 7 dias.</li>
+      <li><b>Crescimento na semana</b>: votos ganhos em 7 dias em relação ao que o título tinha antes. É o que coloca uma série pequena que está estourando acima de uma grande que ganha o mesmo número de votos.</li>
+      <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
+      <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias:
+        <ul>
+          <li><span class="badge b-exponencial">▲▲ Exponencial</span> ganha uma proporção parecida a mais a cada dia, de forma regular.</li>
+          <li><span class="badge b-acelerando">▲ Acelerando</span> ganha mais votos por dia do que no começo da semana, mas sem padrão regular.</li>
+          <li><span class="badge b-linear">■ Linear</span> ganha mais ou menos o mesmo tanto todo dia.</li>
+          <li><span class="badge b-esfriando">▼ Esfriando</span> ganha menos votos por dia do que no começo da semana.</li>
+        </ul>
+      </li>
+      <li><span class="badge b-salto">salto de 1 dia</span> quase todo o crescimento veio de um único dia (episódio novo, notícia, polêmica). A tendência ignora esse dia, mas o título continua no ranking.</li>
+      <li><span class="badge b-estreia" style="margin:0">Estreia</span> lançado nos últimos meses (pelo ano de estreia que o IMDb informa).</li>
+    </ul>
+    <p>Os votos entram depois que as pessoas assistem, então títulos que ainda não estrearam quase não aparecem. Exponencial quer dizer “está assim agora”, não que vai continuar.</p>
+  </details>
+
+  <details id="diag" hidden>
+    <summary>Sobre os filtros</summary>
+    <div id="diag-conteudo"></div>
+  </details>
+
+  <footer>
+    Dados: <a href="https://developer.imdb.com/non-commercial-datasets/">IMDb Non-Commercial Datasets</a>, uso pessoal e não comercial. Informações cortesia de IMDb (https://www.imdb.com), usadas com permissão.
+  </footer>
+</div>
+
+<script>
+(() => {
+  const fmt = new Intl.NumberFormat('pt-BR');
+  const fmt1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+  const fmtData = d => { const [a, m, dd] = d.split('-'); return `${dd}/${m}/${a}`; };
+  const pct = v => {
+    if (v >= 100) return fmt.format(Math.round(v)) + '%';
+    if (v >= 10) return fmt1.format(v) + '%';
+    return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(v) + '%';
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CLASSES = {
+    exponencial: '▲▲ Exponencial', acelerando: '▲ Acelerando',
+    linear: '■ Linear', esfriando: '▼ Esfriando'
+  };
+  const SERIES = new Set(['Série', 'Minissérie']);
+
+  const estado = { busca: '', tipo: '', ordem: 'cresc_pct', classe: '', estreias: false };
+  let dados = null;
+
+  function badgeClasse(t, extra = '') {
+    if (!t.classe) return `<span class="badge b-espera ${extra}" title="A tendência aparece com 7 dias de histórico">aguardando 7 dias</span>`;
+    const salto = t.salto ? ` <span class="badge b-salto ${extra}" title="Um dia teve muito mais votos que os outros">salto de 1 dia</span>` : '';
+    return `<span class="badge b-${t.classe} ${extra}">${CLASSES[t.classe]}</span>${salto}`;
+  }
+
+  // remove os dias do começo sem dado (histórico ainda curto), mantendo pelo menos 8
+  function aparar(curva) {
+    let i = 0;
+    while (i < curva.length - 8 && curva[i] === null) i++;
+    return curva.slice(i);
+  }
+
+  function curvaSVG(curva) {
+    const W = 170, H = 40, n = curva.length;
+    const vals = curva.filter(v => v !== null);
+    if (vals.length < 1) return '';
+    const max = Math.max(1, ...vals);
+    const x = i => n === 1 ? W / 2 : (i / (n - 1)) * W;
+    const y = v => H - 2 - (Math.max(v, 0) / max) * (H - 6);
+    let caminho = '', area = '', inicio = null, ultimo = null;
+    curva.forEach((v, i) => {
+      if (v === null) { ultimo = null; return; }
+      const cmd = ultimo === null ? 'M' : 'L';
+      caminho += `${cmd}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+      if (inicio === null) inicio = i;
+      ultimo = i;
+    });
+    const pts = curva.map((v, i) => v === null ? null : [x(i), y(v)]).filter(Boolean);
+    if (pts.length) {
+      area = `M${pts[0][0].toFixed(1)},${H} ` + pts.map(p => `L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ') + ` L${pts[pts.length - 1][0].toFixed(1)},${H} Z`;
+    }
+    const janelaX = x(Math.max(0, n - 7)) - (n > 1 ? W / (n - 1) / 2 : 0);
+    const ult = pts[pts.length - 1];
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Votos novos por dia nos últimos ${n} dias">
+      <rect x="${Math.max(0, janelaX).toFixed(1)}" y="0" width="${(W - Math.max(0, janelaX)).toFixed(1)}" height="${H}" fill="var(--janela)"/>
+      <path d="${area}" fill="var(--serie-area)" stroke="none"/>
+      <path d="${caminho}" fill="none" stroke="var(--serie)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      ${ult ? `<circle cx="${ult[0].toFixed(1)}" cy="${ult[1].toFixed(1)}" r="2.6" fill="var(--serie)" stroke="var(--surface)" stroke-width="1"/>` : ''}
+      <line class="mira" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--text-2)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/>
+    </svg><div class="dica"></div>`;
+  }
+
+  function ligarDicas(el, t, dataFinal) {
+    const box = el.querySelector('.curva');
+    const svg = box && box.querySelector('svg');
+    if (!svg) return;
+    const dica = box.querySelector('.dica');
+    const mira = svg.querySelector('.mira');
+    const curva = aparar(t.curva);
+    const n = curva.length;
+    const fim = new Date(dataFinal + 'T12:00:00Z');
+    function mostrar(clientX) {
+      const r = svg.getBoundingClientRect();
+      const frac = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+      const i = Math.round(frac * (n - 1));
+      const v = curva[i];
+      const d = new Date(fim.getTime() - (n - 1 - i) * 86400000);
+      const rot = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+      dica.textContent = v === null ? `${rot}: sem dado` : `${rot}: ${fmt1.format(v)} votos novos`;
+      dica.style.display = 'block';
+      const px = (i / (n - 1)) * r.width;
+      const meia = dica.offsetWidth / 2;
+      dica.style.left = Math.min(r.width - meia, Math.max(meia, px)) + 'px';
+      mira.setAttribute('x1', (i / (n - 1)) * 170);
+      mira.setAttribute('x2', (i / (n - 1)) * 170);
+      mira.setAttribute('visibility', 'visible');
+    }
+    function esconder() { dica.style.display = 'none'; mira.setAttribute('visibility', 'hidden'); }
+    svg.addEventListener('pointermove', e => mostrar(e.clientX));
+    svg.addEventListener('pointerdown', e => mostrar(e.clientX));
+    svg.addEventListener('pointerleave', esconder);
+  }
+
+  function linhaHTML(t) {
+    const anos = t.ano ? (t.ano_fim && t.ano_fim !== t.ano ? `${t.ano}–${t.ano_fim}` : `${t.ano}`) : '';
+    const meta = [t.tipo, anos, (t.generos || []).slice(0, 3).join(', '), t.nota ? `★ ${fmt1.format(t.nota)}` : '']
+      .filter(Boolean).join(' · ');
+    const janela = t.dias_janela < 7 ? ` title="Estimativa com ${t.dias_janela} dia(s) de histórico"` : '';
+    return `
+      <span class="pos">${t.posicao}</span>
+      <div class="titulo">
+        <span class="n">${t.posicao}.</span><a href="https://www.imdb.com/title/${esc(t.id)}/" target="_blank" rel="noopener">${esc(t.titulo)}</a>${t.estreia ? '<span class="badge b-estreia">Estreia</span>' : ''}
+        <div class="meta">${esc(meta)}${t.original ? ` · <i>${esc(t.original)}</i>` : ''}</div>
+        ${badgeClasse(t, 'classe-celular')}
+      </div>
+      <div class="num c-votos"><span class="rot">Votos</span>${fmt.format(t.votos)}</div>
+      <div class="num c-hoje"><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
+      <div class="num c-media"${janela}><span class="rot">Média/dia</span>${fmt.format(Math.round(t.media_7d))}<small>+${fmt.format(t.novos_semana)}/sem${t.dias_janela < 7 ? '*' : ''}</small></div>
+      <div class="num c-cresc forte"${janela}><span class="rot">Cresc. 7d</span>${pct(t.cresc_pct)}</div>
+      <div class="curva">${curvaSVG(aparar(t.curva))}</div>
+      <div class="c-classe">${badgeClasse(t)}</div>`;
+  }
+
+  function filtrar() {
+    const q = estado.busca.trim().toLowerCase();
+    let lista = dados.titulos.filter(t => {
+      if (estado.tipo === 'filme' && SERIES.has(t.tipo)) return false;
+      if (estado.tipo === 'serie' && !SERIES.has(t.tipo)) return false;
+      if (estado.classe && t.classe !== estado.classe) return false;
+      if (estado.estreias && !t.estreia) return false;
+      if (q && !(t.titulo.toLowerCase().includes(q) || (t.original || '').toLowerCase().includes(q))) return false;
+      return true;
+    });
+    lista.sort((a, b) => b[estado.ordem] - a[estado.ordem]);
+    return lista;
+  }
+
+  function desenhar() {
+    const lista = filtrar();
+    const el = document.getElementById('lista');
+    document.querySelectorAll('.cab button').forEach(b =>
+      b.dataset.ordem === estado.ordem ? b.setAttribute('aria-sort', 'descending') : b.removeAttribute('aria-sort'));
+    const total = dados.total_no_filtro;
+    const mostrados = dados.titulos.length;
+    document.getElementById('contagem').textContent =
+      `${fmt.format(lista.length)} título(s) na lista` +
+      (total > mostrados ? ` · a página mostra os ${fmt.format(mostrados)} que mais cresceram de ${fmt.format(total)} que passaram no filtro` : '');
+    if (!lista.length) {
+      el.innerHTML = `<div class="vazio">${dados.titulos.length ? 'Nenhum título com esses filtros.' : 'Ainda não há ranking. Ele aparece depois da segunda atualização.'}</div>`;
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    lista.slice(0, 400).forEach(t => {
+      const art = document.createElement('article');
+      art.className = 'item';
+      art.innerHTML = linhaHTML(t);
+      ligarDicas(art, t, dados.data_imdb);
+      frag.appendChild(art);
+    });
+    el.replaceChildren(frag);
+  }
+
+  function diagnostico() {
+    const d = dados.diagnostico;
+    if (!d) return;
+    const f = dados.filtros;
+    const totais = [...new Set(d.grade.map(g => g.min_votos_total))];
+    const semanas = [...new Set(d.grade.map(g => g.min_votos_novos_semana))];
+    const celula = (mt, ms) => d.grade.find(g => g.min_votos_total === mt && g.min_votos_novos_semana === ms).titulos;
+    let html = `<p>Filtro atual: pelo menos <b>${fmt.format(f.min_votos_total)}</b> votos no total e <b>${fmt.format(f.min_votos_novos_semana)}</b> votos novos na semana. Para mudar, edite o arquivo <code>config.json</code> no GitHub.</p>
+      <p>Quantos títulos passariam com outros filtros (linhas: mínimo de votos no total; colunas: mínimo de votos novos na semana):</p>
+      <div class="tabela-rolavel"><table><tr><th></th>${semanas.map(s => `<th>${fmt.format(s)}/sem</th>`).join('')}</tr>`;
+    totais.forEach(mt => {
+      html += `<tr><th>${fmt.format(mt)}+</th>${semanas.map(ms => `<td class="${mt === f.min_votos_total && ms === f.min_votos_novos_semana ? 'atual' : ''}">${fmt.format(celula(mt, ms))}</td>`).join('')}</tr>`;
+    });
+    html += `</table></div><p>Votos novos numa semana típica, por tamanho do título:</p>
+      <div class="tabela-rolavel"><table><tr><th>Votos no total</th><th>Títulos</th><th>Semana típica (mediana)</th><th>Semana forte (top 10%)</th></tr>`;
+    d.faixas.forEach(fx => {
+      html += `<tr><td>${fmt.format(fx.de)}${fx.ate ? '–' + fmt.format(fx.ate) : '+'}</td><td>${fmt.format(fx.titulos)}</td><td>${fmt1.format(fx.mediana_novos_semana)}</td><td>${fmt1.format(fx.p90_novos_semana)}</td></tr>`;
+    });
+    html += '</table></div>';
+    document.getElementById('diag-conteudo').innerHTML = html;
+    document.getElementById('diag').hidden = false;
+  }
+
+  function cabecalho() {
+    const sub = document.getElementById('sub');
+    sub.textContent = `Filmes e séries ganhando votos mais rápido · dados do IMDb de ${fmtData(dados.data_imdb)} · ${dados.fotos} dia(s) de histórico`;
+    const aviso = document.getElementById('aviso');
+    const faltam = dados.filtros.dias_minimos_classificacao + 1 - dados.fotos;
+    if (dados.fotos < 2) {
+      aviso.innerHTML = '<strong>Primeira foto dos votos guardada.</strong> O ranking aparece depois da próxima atualização, amanhã.';
+      aviso.hidden = false;
+    } else if (faltam > 0) {
+      aviso.innerHTML = `<strong>Histórico ainda curto.</strong> Os números “por semana” são estimados a partir dos dias que já existem (marcados com *). A tendência (exponencial, linear…) aparece em ${faltam} dia(s).`;
+      aviso.hidden = false;
+    }
+  }
+
+  // controles
+  const busca = document.getElementById('busca');
+  busca.addEventListener('input', () => { estado.busca = busca.value; desenhar(); });
+  document.getElementById('tipo').addEventListener('change', e => { estado.tipo = e.target.value; desenhar(); });
+  const ordem = document.getElementById('ordem');
+  ordem.addEventListener('change', e => { estado.ordem = e.target.value; desenhar(); });
+  document.querySelectorAll('.cab button').forEach(b => b.addEventListener('click', () => {
+    estado.ordem = b.dataset.ordem; ordem.value = b.dataset.ordem; desenhar();
+  }));
+  document.getElementById('chips').addEventListener('click', e => {
+    const c = e.target.closest('.chip'); if (!c) return;
+    estado.classe = c.dataset.classe;
+    document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === c ? 'true' : 'false'));
+    desenhar();
+  });
+  document.getElementById('estreias').addEventListener('change', e => { estado.estreias = e.target.checked; desenhar(); });
+
+  fetch('dados.json', { cache: 'no-cache' })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => { dados = j; cabecalho(); diagnostico(); desenhar(); })
+    .catch(() => {
+      document.getElementById('sub').textContent = 'Ainda não há dados. A primeira atualização cria o arquivo; volte depois dela.';
+    });
+})();
+</script>
+</body>
+</html>
