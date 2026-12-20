@@ -5,7 +5,6 @@
   "min_votos_novos_semana": 50,
 
   "tipos": ["movie", "tvSeries", "tvMiniSeries"],
-  "somar_votos_dos_episodios": true,
 
   "estreia_dias": 180,
 
@@ -18,11 +17,15 @@
     "exponencial_regularidade_min": 0.6
   },
 
-  "aceleracao": {
-    "dias_recentes": 7,
-    "dias_base_min": 7,
-    "dias_base_max": 28,
-    "suavizacao_votos_dia": 10
+  "acima_do_esperado": {
+    "_explicacao": "Compara os votos novos de hoje com os de títulos do mesmo tipo, tamanho e idade. 'min_titulos_no_grupo' é o mínimo de títulos parecidos para a comparação valer; se faltar, o grupo é ampliado.",
+    "min_titulos_no_grupo": 30
+  },
+
+  "coleta_de_notas": {
+    "_explicacao": "Limites testados no diagnóstico da lista de coleta da divisão de notas (1 a 10).",
+    "limites_votos_dia": [100, 150, 200, 300, 400, 500, 800],
+    "dias_de_episodios_guardados": 35
   },
 
   "max_titulos_na_pagina": 400,
