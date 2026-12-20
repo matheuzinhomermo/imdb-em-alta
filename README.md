@@ -80,6 +80,7 @@ Outras opções do `config.json`:
 - Os votos de cada episódio ficam em `historico/episodios` no branch `dados`: o estado completo de hoje e do dia anterior, mais um arquivo por dia (35 dias) só com os episódios que ganharam votos.
 - A tendência desconta o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando. O “Em alta” também desconta: cada dia do último mês usado na comparação é ajustado ao movimento daquele dia.
 - `.github/workflows/teste-imdb.yml` é um teste manual que tenta abrir uma página de notas do IMDb pelos servidores do GitHub.
+- A comparação do “Em alta” usa os últimos 30 dias. Para lançamentos que entraram no histórico depois que ele começou, compara primeiro com títulos da mesma semana de vida (`historico/primeira_vez.tsv.gz` guarda o dia em que cada título entrou). Grupos com poucos títulos, como lançamentos gigantes, guardam os exemplos de cada dia por até um ano em `historico/comparacao`, para a comparação deles ficar mais precisa com o tempo.
 - O histórico fica no branch `dados` do repositório, um arquivo por dia, por até 120 dias. Ele é regravado num único commit, para o repositório não crescer sem parar.
 - `site/index.html` é a página; ela lê `dados.json`, gerado a cada atualização.
 - `.github/workflows/atualizar.yml` é o agendamento diário.
