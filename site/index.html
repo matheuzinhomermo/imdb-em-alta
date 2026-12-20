@@ -61,6 +61,13 @@
   }
   .aviso strong { color: var(--text); }
 
+  .abas { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--line); }
+  .abas button {
+    font: inherit; font-size: 17px; font-weight: 600; color: var(--text-2); cursor: pointer;
+    background: none; border: 0; border-bottom: 3px solid transparent;
+    padding: 8px 16px 9px; margin-bottom: -1px; min-height: 44px;
+  }
+  .abas button[aria-selected=true] { color: var(--text); border-bottom-color: var(--text); }
   .controles {
     background: var(--bg);
     display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
@@ -188,13 +195,13 @@
     <div class="aviso" id="aviso" hidden></div>
   </header>
 
+  <div class="abas" role="tablist" aria-label="Ranking">
+    <button role="tab" data-tipo="filme" aria-selected="true">Filmes</button>
+    <button role="tab" data-tipo="serie" aria-selected="false">Séries</button>
+  </div>
+
   <div class="controles" role="search">
     <input type="search" id="busca" placeholder="Buscar título…" aria-label="Buscar título">
-    <select id="tipo" aria-label="Tipo">
-      <option value="">Filmes e séries</option>
-      <option value="filme">Só filmes</option>
-      <option value="serie">Só séries</option>
-    </select>
     <select id="ordem" aria-label="Ordenar por">
       <option value="acima">Mais em alta</option>
       <option value="cresc_pct">Maior crescimento na semana (%)</option>
@@ -236,7 +243,8 @@
       <li><b>Média/dia (7d)</b>: média de votos novos por dia nos últimos 7 dias.</li>
       <li><b>Crescimento na semana</b>: votos ganhos em 7 dias em relação ao que o título tinha antes. É o que coloca uma série pequena que está estourando acima de uma grande que ganha o mesmo número de votos.</li>
       <li><b>Em alta</b>: votos de hoje divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade). <b>×10</b> quer dizer dez vezes o normal. O normal vem de todos os dias guardados do último mês, não só de hoje, e é ajustado ao movimento do IMDb no dia (fins de semana e feriados têm mais votos para todo mundo). A conta desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. Títulos que são sempre muito vistos, como clássicos, também aparecem, porque ganham mais que os parecidos. É a ordem padrão do ranking. Passe o mouse sobre o número para ver de onde veio.</li>
-      <li><b>Séries</b>: são medidas pelos votos dos episódios, não pelos da página da série.</li>
+      <li><b>Filmes e séries</b> têm rankings separados, cada um com a própria numeração.</li>
+      <li><b>Séries</b>: são medidas pelos votos dos episódios, não pelos da página da série. Uma pessoa pode dar nota em dezenas de episódios de uma vez, então o “Em alta” de uma série conta como pelo menos tantas pessoas quanto os votos novos do episódio que mais ganhou: +147 votos espalhados em 147 episódios, com +1 em cada, quase não pesam.</li>
       <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,-1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
       <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
       <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias. Ela desconta o movimento geral do IMDb em cada dia (fins de semana e feriados têm mais votos para todo mundo):
@@ -311,7 +319,9 @@
   }
   const SERIES = new Set(['Série', 'Minissérie']);
 
-  const estado = { busca: '', tipo: '', ordem: 'acima', classe: '', estreias: false };
+  let tipoSalvo = 'filme';
+  try { tipoSalvo = localStorage.getItem('imdb-em-alta-tipo') === 'serie' ? 'serie' : 'filme'; } catch (e) {}
+  const estado = { busca: '', tipo: tipoSalvo, ordem: 'acima', classe: '', estreias: false };
   let dados = null;
 
   function badgeClasse(t, extra = '') {
@@ -391,7 +401,9 @@
   function dicaAcima(t) {
     if (t.acima === null) return 'Ainda sem títulos parecidos suficientes para comparar';
     const n = v => fmt.format(Math.round(v));
-    return `Ganhou ${n(t.novos_hoje)} votos hoje. Títulos parecidos (tipo, tamanho e idade) ganham uns ${n(t.esperado_hoje)} num dia como hoje.`;
+    const ep = t.max_episodio !== null && t.max_episodio !== undefined
+      ? ` O episódio que mais ganhou votos teve +${n(t.max_episodio)}, então votaram pelo menos ${n(t.max_episodio)} pessoas.` : '';
+    return `Ganhou ${n(t.novos_hoje)} votos hoje. Títulos parecidos (tipo, tamanho e idade) ganham uns ${n(t.esperado_hoje)} num dia como hoje.${ep}`;
   }
 
   function linhaHTML(t) {
@@ -433,8 +445,8 @@
     const el = document.getElementById('lista');
     document.querySelectorAll('.cab button').forEach(b =>
       b.dataset.ordem === estado.ordem ? b.setAttribute('aria-sort', 'descending') : b.removeAttribute('aria-sort'));
-    const total = dados.total_no_filtro;
-    const mostrados = dados.titulos.length;
+    const total = dados.total_por_tipo ? dados.total_por_tipo[estado.tipo] : dados.total_no_filtro;
+    const mostrados = dados.titulos.filter(t => (estado.tipo === 'serie') === SERIES.has(t.tipo)).length;
     document.getElementById('contagem').textContent =
       `${fmt.format(Math.min(lista.length, 400))} título(s) nesta ordem` +
       (total > mostrados ? ` · ${fmt.format(total)} passaram no filtro; a página traz os 400 primeiros de cada ordenação` : '');
@@ -505,7 +517,14 @@
   // controles
   const busca = document.getElementById('busca');
   busca.addEventListener('input', () => { estado.busca = busca.value; desenhar(); });
-  document.getElementById('tipo').addEventListener('change', e => { estado.tipo = e.target.value; desenhar(); });
+  const abas = document.querySelectorAll('.abas button');
+  const marcarAba = () => abas.forEach(b => b.setAttribute('aria-selected', b.dataset.tipo === estado.tipo ? 'true' : 'false'));
+  marcarAba();
+  abas.forEach(b => b.addEventListener('click', () => {
+    estado.tipo = b.dataset.tipo; marcarAba();
+    try { localStorage.setItem('imdb-em-alta-tipo', estado.tipo); } catch (e) {}
+    if (dados) desenhar();
+  }));
   const ordem = document.getElementById('ordem');
   ordem.addEventListener('change', e => { estado.ordem = e.target.value; desenhar(); });
   document.querySelectorAll('.cab button').forEach(b => b.addEventListener('click', () => {
