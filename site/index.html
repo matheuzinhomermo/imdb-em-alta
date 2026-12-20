@@ -196,7 +196,7 @@
       <option value="serie">Só séries</option>
     </select>
     <select id="ordem" aria-label="Ordenar por">
-      <option value="acima">Mais acelerando</option>
+      <option value="acima">Mais em alta</option>
       <option value="cresc_pct">Maior crescimento na semana (%)</option>
       <option value="cresc_hoje_pct">Maior crescimento hoje (%)</option>
       <option value="novos_semana">Mais votos novos na semana</option>
@@ -223,7 +223,7 @@
     <button data-ordem="novos_hoje">Novos hoje</button>
     <button data-ordem="novos_semana">Média/dia (7d)</button>
     <button data-ordem="cresc_pct">Cresc. semana</button>
-    <button data-ordem="acima">Acelerando</button>
+    <button data-ordem="acima">Em alta</button>
     <span class="esq">Votos novos por dia</span>
     <span class="esq">Tendência</span>
   </div>
@@ -235,9 +235,9 @@
       <li><b>Votos novos hoje</b>: quantos votos o título ganhou desde a última atualização do IMDb.</li>
       <li><b>Média/dia (7d)</b>: média de votos novos por dia nos últimos 7 dias.</li>
       <li><b>Crescimento na semana</b>: votos ganhos em 7 dias em relação ao que o título tinha antes. É o que coloca uma série pequena que está estourando acima de uma grande que ganha o mesmo número de votos.</li>
-      <li><b>Acelerando</b>: votos de hoje divididos pelo normal esperado para o título. <b>×10</b> quer dizer dez vezes o normal. O normal esperado mistura duas referências, conforme a idade do título: para um lançamento do ano, é o que títulos parecidos (mesmo tipo, tamanho e idade) ganham; para um título de 3 anos ou mais, é o que ele mesmo ganhava nos dias anteriores; no meio, uma mistura. Assim, um sucesso novo aparece por estar acima dos parecidos, e um clássico só aparece se sair do próprio padrão. A conta desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. É a ordem padrão do ranking. Passe o mouse sobre o número para ver de onde veio.</li>
+      <li><b>Em alta</b>: votos de hoje divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade). <b>×10</b> quer dizer dez vezes o normal. O normal vem de todos os dias guardados do último mês, não só de hoje, e é ajustado ao movimento do IMDb no dia (fins de semana e feriados têm mais votos para todo mundo). A conta desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. Títulos que são sempre muito vistos, como clássicos, também aparecem, porque ganham mais que os parecidos. É a ordem padrão do ranking. Passe o mouse sobre o número para ver de onde veio.</li>
       <li><b>Séries</b>: são medidas pelos votos dos episódios, não pelos da página da série.</li>
-      <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="0 0 24 24" fill="currentColor" style="transform:scale(-1,1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H1v12h17c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="0 0 24 24" fill="currentColor" style="transform:scale(-1,-1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H1v12h17c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
+      <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,-1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
       <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
       <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias. Ela desconta o movimento geral do IMDb em cada dia (fins de semana e feriados têm mais votos para todo mundo):
         <ul>
@@ -282,8 +282,8 @@
   const vezes = v => v === null || v === undefined ? '—' : '×' + (v >= 10 ? fmt.format(Math.round(v)) : fmt1.format(v));
 
   // joinha minimalista com o dedão para a esquerda; o negativo é o mesmo desenho espelhado de cima para baixo
-  const JOINHA = '<path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H1v12h17c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/>';
-  const icone = gostou => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="transform:scale(-1,${gostou ? 1 : -1})">${JOINHA}</svg>`;
+  const JOINHA = '<path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/>';
+  const icone = gostou => `<svg viewBox="1.5 0 24 24" fill="currentColor" aria-hidden="true" style="transform:scale(-1,${gostou ? 1 : -1})">${JOINHA}</svg>`;
 
   // arredonda para inteiro: exatamente ,5 vai para baixo; qualquer coisa acima de ,5 vai para cima
   function arredondar(numerador, denominador) {
@@ -389,13 +389,9 @@
   }
 
   function dicaAcima(t) {
-    if (t.acima === null) return 'Ainda sem referência para comparar';
+    if (t.acima === null) return 'Ainda sem títulos parecidos suficientes para comparar';
     const n = v => fmt.format(Math.round(v));
-    const partes = [];
-    if (t.esperado_pares !== null) partes.push(`títulos parecidos ganham uns ${n(t.esperado_pares)}`);
-    if (t.normal_proprio !== null) partes.push(`o normal dele é uns ${n(t.normal_proprio)}`);
-    const peso = Math.round((t.peso_proprio || 0) * 100);
-    return `Ganhou ${n(t.novos_hoje)} votos hoje. Normal esperado: ${n(t.esperado_hoje)} (${partes.join('; ')}; peso do próprio histórico: ${peso}%).`;
+    return `Ganhou ${n(t.novos_hoje)} votos hoje. Títulos parecidos (tipo, tamanho e idade) ganham uns ${n(t.esperado_hoje)} num dia como hoje.`;
   }
 
   function linhaHTML(t) {
@@ -412,7 +408,7 @@
       <div class="num c-hoje"><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
       <div class="num c-media"${janela}><span class="rot">Média/dia</span>${fmt.format(Math.round(t.media_7d))}<small>+${fmt.format(t.novos_semana)}/sem${t.dias_janela < 7 ? '*' : ''}</small></div>
       <div class="num c-cresc"${janela}><span class="rot">Cresc. 7d</span>${pct(t.cresc_pct)}</div>
-      <div class="num c-acel forte" title="${dicaAcima(t)}"><span class="rot">Acelerando</span>${vezes(t.acima)}</div>
+      <div class="num c-acel forte" title="${dicaAcima(t)}"><span class="rot">Em alta</span>${vezes(t.acima)}</div>
       <div class="curva">${curvaSVG(aparar(t.curva))}</div>
       <div class="c-classe">${badgeClasse(t)}</div>`;
   }
