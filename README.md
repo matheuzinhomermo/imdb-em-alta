@@ -49,6 +49,7 @@ Troque `SEU-USUARIO` pelo seu nome de usuário do GitHub. No celular, abra o lin
 
 A atualização roda sozinha todo dia às 8h23 e às 18h23 (horário de Brasília). Não depende do seu computador.
 
+- Filmes e séries têm **rankings separados**, em duas abas.
 - O ranking é ordenado por **Em alta**: votos novos do dia divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade), calculado com todos os dias do último mês e ajustado ao movimento do IMDb no dia.
 - A **nota** (joinha azul ou rosa) aparece quando a divisão de notas de 1 a 10 do título já foi coletada.
 
@@ -75,7 +76,7 @@ Outras opções do `config.json`:
 
 ## Como funciona (para curiosos)
 
-- `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos), `title.basics.tsv.gz` (nomes e tipos) e `title.episode.tsv.gz` (episódios de cada série), guarda a foto do dia e calcula tudo. Filmes são medidos pelos próprios votos; séries, pela soma dos votos dos episódios.
+- `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos), `title.basics.tsv.gz` (nomes e tipos) e `title.episode.tsv.gz` (episódios de cada série), guarda a foto do dia e calcula tudo. Filmes são medidos pelos próprios votos; séries, pela soma dos votos dos episódios. No “Em alta” de uma série, o desconto pelo acaso usa como número de pessoas os votos novos do episódio que mais ganhou, porque uma pessoa pode votar em muitos episódios de uma vez.
 - Os votos de cada episódio ficam em `historico/episodios` no branch `dados`: o estado completo de hoje e do dia anterior, mais um arquivo por dia (35 dias) só com os episódios que ganharam votos.
 - A tendência desconta o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando. O “Em alta” também desconta: cada dia do último mês usado na comparação é ajustado ao movimento daquele dia.
 - `.github/workflows/teste-imdb.yml` é um teste manual que tenta abrir uma página de notas do IMDb pelos servidores do GitHub.
