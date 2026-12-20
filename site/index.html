@@ -235,7 +235,7 @@
       <li><b>Votos novos hoje</b>: quantos votos o título ganhou desde a última atualização do IMDb.</li>
       <li><b>Média/dia (7d)</b>: média de votos novos por dia nos últimos 7 dias.</li>
       <li><b>Crescimento na semana</b>: votos ganhos em 7 dias em relação ao que o título tinha antes. É o que coloca uma série pequena que está estourando acima de uma grande que ganha o mesmo número de votos.</li>
-      <li><b>Acima do esperado</b>: quantas vezes mais votos o título ganhou hoje do que ganham títulos parecidos com ele (mesmo tipo, mesmo tamanho e mesma idade). <b>×10</b> quer dizer dez vezes o que é normal para títulos daquele porte. A conta já desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. É a ordem padrão do ranking.</li>
+      <li><b>Acima do esperado</b>: quantas vezes mais votos o título ganhou hoje do que seria normal. São duas comparações, e vale a menor: contra títulos parecidos (mesmo tipo, mesmo tamanho e mesma idade) e contra o próprio título nos dias anteriores. Assim, um clássico que sempre ganha muitos votos só sobe se estiver acima do normal dele também. <b>×10</b> quer dizer dez vezes o normal. A conta já desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. É a ordem padrão do ranking. Passe o mouse sobre o número para ver as duas comparações.</li>
       <li><b>Séries</b>: são medidas pelos votos dos episódios, não pelos da página da série.</li>
       <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scale(-1,1)"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scale(-1,-1)"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
       <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
@@ -388,6 +388,13 @@
     svg.addEventListener('pointerleave', esconder);
   }
 
+  function dicaAcima(t) {
+    if (t.acima === null) return 'Sem títulos parecidos suficientes para comparar';
+    let texto = `Ganhou ${fmt.format(Math.round(t.novos_hoje))} votos hoje. Títulos parecidos ganham uns ${fmt.format(Math.round(t.esperado_hoje))} (${vezes(t.acima_pares)})`;
+    if (t.normal_proprio !== null && t.normal_proprio !== undefined) texto += `; o normal dele é uns ${fmt.format(Math.round(t.normal_proprio))} por dia (${vezes(t.acima_proprio)})`;
+    return texto + '. Vale o menor.';
+  }
+
   function linhaHTML(t) {
     const anos = t.ano ? (t.ano_fim && t.ano_fim !== t.ano ? `${t.ano}–${t.ano_fim}` : `${t.ano}`) : '';
     const janela = t.dias_janela < 7 ? ` title="Estimativa com ${t.dias_janela} dia(s) de histórico"` : '';
@@ -402,7 +409,7 @@
       <div class="num c-hoje"><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
       <div class="num c-media"${janela}><span class="rot">Média/dia</span>${fmt.format(Math.round(t.media_7d))}<small>+${fmt.format(t.novos_semana)}/sem${t.dias_janela < 7 ? '*' : ''}</small></div>
       <div class="num c-cresc"${janela}><span class="rot">Cresc. 7d</span>${pct(t.cresc_pct)}</div>
-      <div class="num c-acel forte" title="${t.acima === null ? 'Sem títulos parecidos suficientes para comparar' : `Ganhou ${fmt.format(Math.round(t.novos_hoje))} votos hoje; títulos parecidos ganham uns ${fmt.format(Math.round(t.esperado_hoje))}`}"><span class="rot">Acima do esperado</span>${vezes(t.acima)}</div>
+      <div class="num c-acel forte" title="${dicaAcima(t)}"><span class="rot">Acima do esperado</span>${vezes(t.acima)}</div>
       <div class="curva">${curvaSVG(aparar(t.curva))}</div>
       <div class="c-classe">${badgeClasse(t)}</div>`;
   }
