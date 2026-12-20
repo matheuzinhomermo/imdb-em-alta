@@ -49,7 +49,8 @@ Troque `SEU-USUARIO` pelo seu nome de usuário do GitHub. No celular, abra o lin
 
 A atualização roda sozinha todo dia às 8h23 e às 18h23 (horário de Brasília). Não depende do seu computador.
 
-- **Dia 15:** aparece a coluna **Aceleração** (ritmo desta semana contra o normal do título), que passa a ser a ordem padrão do ranking.
+- O ranking é ordenado por **Acima do esperado**: os votos novos do dia comparados com os de títulos do mesmo tipo, tamanho e idade. Funciona desde o segundo dia.
+- A **nota** (joinha azul ou rosa) aparece quando a divisão de notas de 1 a 10 do título já foi coletada.
 
 ## Mudar os filtros
 
@@ -61,10 +62,10 @@ Na página, a seção **Sobre os filtros** mostra quantos títulos passariam com
 
 Outras opções do `config.json`:
 - `tipos`: quais tipos entram (`movie` = filme, `tvSeries` = série, `tvMiniSeries` = minissérie; dá para incluir `tvMovie`, `tvSpecial`).
-- `somar_votos_dos_episodios`: nas séries, soma os votos dos episódios (`true`) ou usa só os da página da série (`false`).
 - `estreia_dias`: até quantos dias depois do ano de lançamento conta como estreia.
 - `classificacao`: os limites que separam exponencial, acelerando, linear e esfriando. `classificar_a_partir_de_votos_dia` é o mínimo de votos por dia para classificar; abaixo disso aparece “pouco volume”.
-- `aceleracao`: quantos dias contam como “esta semana” e como “ritmo normal”. `suavizacao_votos_dia` evita que um título com quase zero de ritmo normal ganhe uma aceleração absurda com meia dúzia de votos.
+- `acima_do_esperado`: quantos títulos parecidos são necessários para a comparação valer.
+- `coleta_de_notas`: limites testados no diagnóstico da lista de coleta da divisão de notas e quantos dias de votos por episódio ficam guardados.
 
 ## Se algo der errado
 
@@ -74,8 +75,10 @@ Outras opções do `config.json`:
 
 ## Como funciona (para curiosos)
 
-- `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos), `title.basics.tsv.gz` (nomes e tipos) e `title.episode.tsv.gz` (episódios de cada série), guarda a foto do dia e calcula tudo.
-- A tendência e a aceleração descontam o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando.
+- `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos), `title.basics.tsv.gz` (nomes e tipos) e `title.episode.tsv.gz` (episódios de cada série), guarda a foto do dia e calcula tudo. Filmes são medidos pelos próprios votos; séries, pela soma dos votos dos episódios.
+- Os votos de cada episódio ficam em `historico/episodios` no branch `dados`: o estado completo de hoje e do dia anterior, mais um arquivo por dia (35 dias) só com os episódios que ganharam votos.
+- A tendência desconta o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando. O “acima do esperado” já compara com títulos parecidos no mesmo dia, então também não sofre com isso.
+- `.github/workflows/teste-imdb.yml` é um teste manual que tenta abrir uma página de notas do IMDb pelos servidores do GitHub.
 - O histórico fica no branch `dados` do repositório, um arquivo por dia, por até 120 dias. Ele é regravado num único commit, para o repositório não crescer sem parar.
 - `site/index.html` é a página; ela lê `dados.json`, gerado a cada atualização.
 - `.github/workflows/atualizar.yml` é o agendamento diário.
