@@ -238,9 +238,14 @@ def faixa_idade(ano, ano_hoje):
 
 
 def media_aparada(valores, cortar=0.05):
-    """Média sem os 5% maiores valores, para os próprios títulos que estão estourando não inflarem o 'normal'."""
+    """
+    Média sem os 5% maiores e os 5% menores valores: os maiores são os próprios
+    títulos estourando, e os menores costumam ser remoções de votos em massa feitas
+    pelo IMDb. Nenhum dos dois representa o 'normal' do grupo.
+    """
     ordenados = sorted(valores)
-    fica = ordenados[: max(1, len(ordenados) - math.ceil(len(ordenados) * cortar))]
+    corte = math.floor(len(ordenados) * cortar)
+    fica = ordenados[corte: len(ordenados) - corte] or ordenados
     return sum(fica) / len(fica)
 
 
@@ -251,7 +256,7 @@ def esperado_por_grupo(fotos, meta, cfg):
     parecida. Se o grupo tiver poucos títulos, a faixa de tamanho é alargada antes de
     misturar idades, porque a idade é o que mais muda o ritmo de votos (lançamentos
     ganham muito mais votos que títulos antigos do mesmo tamanho).
-    O 'normal' do grupo é a média do crescimento sem os 5% maiores.
+    O 'normal' do grupo é a média do crescimento sem os 5% maiores e os 5% menores.
     """
     (d0, f0), (d1, f1) = fotos[-2], fotos[-1]
     dias = (d1 - d0).days
@@ -287,7 +292,41 @@ def esperado_por_grupo(fotos, meta, cfg):
     return esperado
 
 
-def calcular(cfg, fotos, meta, ep_por_serie):
+# ---------------------------------------------------------------- notas (divisão de 1 a 10)
+
+def carregar_notas():
+    """
+    Lê as coletas da divisão de notas (pasta notas, um arquivo JSON por coleta) e
+    devolve {tconst: [votos com nota 1, ..., votos com nota 10]}, sempre da coleta mais recente.
+    """
+    notas = {}
+    for arq in sorted((RAIZ / "notas").glob("*.json")):
+        with open(arq, encoding="utf-8") as f:
+            notas.update(json.load(f)["histogramas"])
+    return notas
+
+
+def aprovacao(tconst, m, notas, eps_da_serie):
+    """
+    Filme: votos de 6 a 10 e de 1 a 5 (a página calcula a porcentagem).
+    Série: média dos episódios de cada temporada e, depois, média das temporadas,
+    em % de votos de 6 a 10. None se ainda não houver divisão coletada.
+    """
+    if m["tipo"] not in TIPOS_SERIE:
+        h = notas.get(tconst)
+        return {"pos": sum(h[5:]), "neg": sum(h[:5])} if h else None
+    por_temporada = defaultdict(list)
+    for ep, temporada in eps_da_serie.get(tconst, ()):
+        h = notas.get(ep)
+        if h and sum(h):
+            por_temporada[temporada].append(sum(h[5:]) / sum(h))
+    if not por_temporada:
+        return None
+    medias = [sum(v) / len(v) for v in por_temporada.values()]
+    return {"pct_pos": round(sum(medias) / len(medias) * 100, 6)}
+
+
+def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
     hoje, votos_hoje = fotos[-1]
     cfg_c = cfg["classificacao"]
     dias_min = cfg_c["dias_minimos"]
@@ -325,17 +364,31 @@ def calcular(cfg, fotos, meta, ep_por_serie):
         if v_hoje < cfg["min_votos_total"] or novos_semana < cfg["min_votos_novos_semana"]:
             continue
 
-        # ---- acima do esperado para o tamanho. Estimativa conservadora: desconta
-        # 3 vezes a raiz dos votos de hoje, que é o quanto esse número costuma variar
-        # por acaso. Assim 14 votos contra 1 esperado não viram "×14".
-        acima = esp = None
-        if tconst in esperado:
-            esp = max(esperado[tconst], 2.0)
-            n = max(novos_hoje, 0)
-            acima = max(0.0, n - 3 * math.sqrt(n)) / esp
-
         ritmo = espalhar(pontos)
         ritmo_n = {d: r / fator[d] if fator.get(d) else r for d, r in ritmo.items()}
+
+        # ---- acima do esperado. Duas comparações, e vale a menor:
+        #  1) contra títulos parecidos (mesmo tipo, tamanho e idade) no mesmo dia;
+        #  2) contra o normal do próprio título nos dias anteriores (até 7), descontado
+        #     o movimento geral do IMDb. Assim um clássico que sempre ganha muitos votos
+        #     não fica no topo todo dia; só sobe se estiver acima dos dois.
+        # Estimativa conservadora: desconta 3 vezes a raiz dos votos de hoje, que é o
+        # quanto esse número costuma variar por acaso.
+        n = max(novos_hoje, 0)
+        conservador = max(0.0, n - 3 * math.sqrt(n))
+        acima = acima_pares = acima_proprio = esp = normal_proprio = None
+        if tconst in esperado:
+            esp = max(esperado[tconst], 2.0)
+            acima_pares = conservador / esp
+        anteriores = [ritmo_n[hoje - dt.timedelta(days=i)] for i in range(1, 8)
+                      if (hoje - dt.timedelta(days=i)) in ritmo_n]
+        if len(anteriores) >= 3:
+            normal_proprio = sum(anteriores) / len(anteriores)
+            acima_proprio = conservador / (fator.get(hoje) or 1.0) / max(normal_proprio, 2.0)
+        if acima_pares is not None and acima_proprio is not None:
+            acima = min(acima_pares, acima_proprio)
+        else:
+            acima = acima_pares
         curva = []
         for i in range(dias_curva - 1, -1, -1):
             d = hoje - dt.timedelta(days=i)
@@ -371,13 +424,16 @@ def calcular(cfg, fotos, meta, ep_por_serie):
             "cresc_pct": round(cresc, 3),
             "dias_janela": dias_janela,
             "acima": round(acima, 2) if acima is not None else None,
+            "acima_pares": round(acima_pares, 2) if acima_pares is not None else None,
+            "acima_proprio": round(acima_proprio, 2) if acima_proprio is not None else None,
             "esperado_hoje": round(esp, 1) if esp is not None else None,
+            "normal_proprio": round(normal_proprio, 1) if normal_proprio is not None else None,
             "classe": classe,
             "taxa_diaria": round(taxa, 3) if taxa is not None else None,
             "regularidade": round(regular, 2) if regular is not None else None,
             "salto": salto,
             "estreia": bool(m["ano"] and m["ano"] >= ano_estreia),
-            "aprovacao": None,  # divisão das notas de 1 a 10, quando for coletada
+            "aprovacao": aprovacao(tconst, m, notas, eps_da_serie),
             "curva": curva,
         })
 
@@ -504,7 +560,13 @@ def main():
     log(f"Fotos guardadas: {len(list(PASTA_DIAS.glob('*.tsv.gz')))} (de {fotos[0][0]} a {hoje})")
 
     if len(fotos) >= 2:
-        titulos, diag, extra = calcular(cfg, fotos, meta, ep_por_serie)
+        notas = carregar_notas()
+        eps_da_serie = defaultdict(list)
+        for ep, serie, temporada, _num, _v in episodios:
+            if ep in notas:
+                eps_da_serie[serie].append((ep, temporada))
+        log(f"Divisões de notas coletadas: {len(notas):,}")
+        titulos, diag, extra = calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie)
     else:
         titulos, diag, extra = [], None, {"ordem_padrao": "acima", "volume_diario": [], "diagnostico_coleta": []}
     log(f"Títulos que passaram no filtro: {len(titulos):,}")
