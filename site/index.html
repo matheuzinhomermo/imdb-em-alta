@@ -22,6 +22,8 @@
     --lin: #555555;      --lin-bg: #ececea;
     --esf: #1f63b4;      --esf-bg: #e3eefb;
     --novo: #6a4ce2;     --novo-bg: #ece8fc;
+    --gostou: #1f6fd1;
+    --nao-gostou: #d23c7c;
     --focus: #257de0;
   }
   @media (prefers-color-scheme: dark) {
@@ -40,6 +42,8 @@
       --lin: #bdbdbd;      --lin-bg: #2a2a2a;
       --esf: #7db4f5;      --esf-bg: #16273d;
       --novo: #b3a6f5;     --novo-bg: #251f42;
+      --gostou: #5aa2f0;
+      --nao-gostou: #ff7ab3;
     }
   }
   * { box-sizing: border-box; }
@@ -100,7 +104,12 @@
   .pos { color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 13px; }
   .titulo a { color: var(--text); font-weight: 600; text-decoration: none; }
   .titulo a:hover { text-decoration: underline; }
-  .meta { color: var(--text-2); font-size: 13px; }
+  .meta { color: var(--text-2); font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .titulo .ano { color: var(--text-2); font-weight: 400; }
+  .aprovacao { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .aprovacao svg { width: 15px; height: 15px; }
+  .aprovacao.gostou { color: var(--gostou); }
+  .aprovacao.nao-gostou { color: var(--nao-gostou); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .num small { display: block; color: var(--text-2); font-size: 12px; }
   .num .rot { display: none; }
@@ -187,7 +196,7 @@
       <option value="serie">Só séries</option>
     </select>
     <select id="ordem" aria-label="Ordenar por">
-      <option value="aceleracao">Mais acelerou (vs. o normal do título)</option>
+      <option value="acima">Mais acima do esperado para o tamanho</option>
       <option value="cresc_pct">Maior crescimento na semana (%)</option>
       <option value="cresc_hoje_pct">Maior crescimento hoje (%)</option>
       <option value="novos_semana">Mais votos novos na semana</option>
@@ -214,7 +223,7 @@
     <button data-ordem="novos_hoje">Novos hoje</button>
     <button data-ordem="novos_semana">Média/dia (7d)</button>
     <button data-ordem="cresc_pct">Cresc. semana</button>
-    <button data-ordem="aceleracao">Aceleração</button>
+    <button data-ordem="acima">Acima do esperado</button>
     <span class="esq">Votos novos por dia</span>
     <span class="esq">Tendência</span>
   </div>
@@ -226,8 +235,9 @@
       <li><b>Votos novos hoje</b>: quantos votos o título ganhou desde a última atualização do IMDb.</li>
       <li><b>Média/dia (7d)</b>: média de votos novos por dia nos últimos 7 dias.</li>
       <li><b>Crescimento na semana</b>: votos ganhos em 7 dias em relação ao que o título tinha antes. É o que coloca uma série pequena que está estourando acima de uma grande que ganha o mesmo número de votos.</li>
-      <li><b>Aceleração</b>: quantas vezes mais votos por dia o título ganhou nesta semana do que no seu ritmo normal das semanas anteriores (até 4). <b>×10</b> quer dizer dez vezes o normal. É o melhor sinal de que algo está estourando: um filme antigo que voltou a ser assistido aparece aqui, e um lançamento que cresce sempre no mesmo ritmo não. Precisa de 14 dias de histórico; títulos que nem eram acompanhados antes contam como ritmo normal quase zero.</li>
-      <li><b>Séries</b>: os votos incluem os dos episódios, que reagem mais cedo a uma temporada nova.</li>
+      <li><b>Acima do esperado</b>: quantas vezes mais votos o título ganhou hoje do que ganham títulos parecidos com ele (mesmo tipo, mesmo tamanho e mesma idade). <b>×10</b> quer dizer dez vezes o que é normal para títulos daquele porte. A conta já desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. É a ordem padrão do ranking.</li>
+      <li><b>Séries</b>: são medidas pelos votos dos episódios, não pelos da página da série.</li>
+      <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scale(-1,1)"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scale(-1,-1)"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
       <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
       <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias. Ela desconta o movimento geral do IMDb em cada dia (fins de semana e feriados têm mais votos para todo mundo):
         <ul>
@@ -239,7 +249,7 @@
         </ul>
       </li>
       <li><span class="badge b-salto">salto de 1 dia</span> quase todo o crescimento veio de um único dia (episódio novo, notícia, polêmica). A tendência ignora esse dia, mas o título continua no ranking.</li>
-      <li><span class="badge b-estreia" style="margin:0">Estreia</span> lançado nos últimos meses (pelo ano de estreia que o IMDb informa).</li>
+      <li><b>Só estreias</b>: filtra títulos lançados nos últimos meses (pelo ano de estreia que o IMDb informa).</li>
     </ul>
     <p>Os votos entram depois que as pessoas assistem, então títulos que ainda não estrearam quase não aparecem. Exponencial quer dizer “está assim agora”, não que vai continuar.</p>
   </details>
@@ -269,10 +279,39 @@
     exponencial: '▲▲ Exponencial', acelerando: '▲ Acelerando',
     linear: '■ Linear', esfriando: '▼ Esfriando', pouco_volume: 'pouco volume'
   };
-  const acel = v => v === null || v === undefined ? '—' : '×' + (v >= 10 ? fmt.format(Math.round(v)) : fmt1.format(v));
+  const vezes = v => v === null || v === undefined ? '—' : '×' + (v >= 10 ? fmt.format(Math.round(v)) : fmt1.format(v));
+
+  // joinha minimalista com o dedão para a esquerda; o negativo é o mesmo desenho espelhado de cima para baixo
+  const JOINHA = '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>';
+  const icone = gostou => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scale(-1,${gostou ? 1 : -1})">${JOINHA}</svg>`;
+
+  // arredonda para inteiro: exatamente ,5 vai para baixo; qualquer coisa acima de ,5 vai para cima
+  function arredondar(numerador, denominador) {
+    const q = Math.floor(numerador / denominador);
+    const resto = numerador - q * denominador;
+    return 2 * resto > denominador ? q + 1 : q;
+  }
+
+  // aprovacao: {pos, neg} = votos de 6 a 10 e de 1 a 5 (filmes), ou {pct_pos} = média em % (séries)
+  function notaHTML(ap) {
+    if (!ap) return '';
+    let pos, neg;
+    if (ap.pos !== undefined) {
+      const total = ap.pos + ap.neg;
+      if (!total) return '';
+      pos = { v: ap.pos * 100, d: total }; neg = { v: ap.neg * 100, d: total };
+    } else {
+      pos = { v: ap.pct_pos * 1e12, d: 1e12 }; neg = { v: (100 - ap.pct_pos) * 1e12, d: 1e12 };
+    }
+    const gostou = pos.v > neg.v;  // empate exato fica rosa
+    const lado = gostou ? pos : neg;
+    const pct = arredondar(Math.round(lado.v), lado.d);
+    const texto = gostou ? `${pct}% das notas de 6 a 10` : `${pct}% das notas de 1 a 5`;
+    return `<span class="aprovacao ${gostou ? 'gostou' : 'nao-gostou'}" title="${texto}">${icone(gostou)}${pct}%</span>`;
+  }
   const SERIES = new Set(['Série', 'Minissérie']);
 
-  const estado = { busca: '', tipo: '', ordem: 'aceleracao', classe: '', estreias: false };
+  const estado = { busca: '', tipo: '', ordem: 'acima', classe: '', estreias: false };
   let dados = null;
 
   function badgeClasse(t, extra = '') {
@@ -351,22 +390,19 @@
 
   function linhaHTML(t) {
     const anos = t.ano ? (t.ano_fim && t.ano_fim !== t.ano ? `${t.ano}–${t.ano_fim}` : `${t.ano}`) : '';
-    const meta = [t.tipo, anos, (t.generos || []).slice(0, 3).join(', '), t.nota ? `★ ${fmt1.format(t.nota)}` : '',
-                  t.episodios ? `votos incluem ${fmt.format(t.episodios)} episódios` : '']
-      .filter(Boolean).join(' · ');
     const janela = t.dias_janela < 7 ? ` title="Estimativa com ${t.dias_janela} dia(s) de histórico"` : '';
     return `
       <span class="pos">${t.posicao}</span>
       <div class="titulo">
-        <span class="n">${t.posicao}.</span><a href="https://www.imdb.com/title/${esc(t.id)}/" target="_blank" rel="noopener">${esc(t.titulo)}</a>${t.estreia ? '<span class="badge b-estreia">Estreia</span>' : ''}
-        <div class="meta">${esc(meta)}${t.original ? ` · <i>${esc(t.original)}</i>` : ''}</div>
+        <span class="n">${t.posicao}.</span><a href="https://www.imdb.com/title/${esc(t.id)}/" target="_blank" rel="noopener">${esc(t.titulo)}</a>${anos ? ` <span class="ano">(${anos})</span>` : ''}
+        <div class="meta"><span>${esc(t.tipo)}</span>${notaHTML(t.aprovacao)}</div>
         ${badgeClasse(t, 'classe-celular')}
       </div>
       <div class="num c-votos"><span class="rot">Votos</span>${fmt.format(t.votos)}</div>
       <div class="num c-hoje"><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
       <div class="num c-media"${janela}><span class="rot">Média/dia</span>${fmt.format(Math.round(t.media_7d))}<small>+${fmt.format(t.novos_semana)}/sem${t.dias_janela < 7 ? '*' : ''}</small></div>
       <div class="num c-cresc"${janela}><span class="rot">Cresc. 7d</span>${pct(t.cresc_pct)}</div>
-      <div class="num c-acel forte" title="${t.aceleracao === null ? 'Precisa de 14 dias de histórico' : `Ritmo desta semana: ${fmt1.format(t.ritmo_recente)} votos/dia · normal: ${fmt1.format(t.ritmo_normal)} votos/dia`}"><span class="rot">Aceleração</span>${acel(t.aceleracao)}</div>
+      <div class="num c-acel forte" title="${t.acima === null ? 'Sem títulos parecidos suficientes para comparar' : `Ganhou ${fmt.format(Math.round(t.novos_hoje))} votos hoje; títulos parecidos ganham uns ${fmt.format(Math.round(t.esperado_hoje))}`}"><span class="rot">Acima do esperado</span>${vezes(t.acima)}</div>
       <div class="curva">${curvaSVG(aparar(t.curva))}</div>
       <div class="c-classe">${badgeClasse(t)}</div>`;
   }
@@ -432,7 +468,7 @@
     html += '</table></div>';
     if (dados.volume_diario && dados.volume_diario.length) {
       const dia = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-      html += `<p>Votos novos no IMDb por dia (todos os títulos acompanhados). “Fator” é o dia comparado a um dia normal; a tendência e a aceleração descontam isso.</p>
+      html += `<p>Votos novos no IMDb por dia (todos os títulos acompanhados). “Fator” é o dia comparado a um dia normal; a tendência desconta isso.</p>
         <div class="tabela-rolavel"><table><tr><th>Dia</th><th>Votos novos</th><th>Fator</th></tr>`;
       dados.volume_diario.slice().reverse().forEach(v => {
         const d = new Date(v.data + 'T12:00:00Z');
@@ -447,7 +483,7 @@
   function cabecalho() {
     const sub = document.getElementById('sub');
     sub.textContent = `Filmes e séries ganhando votos mais rápido · dados do IMDb de ${fmtData(dados.data_imdb)} · ${dados.fotos} dia(s) de histórico`;
-    estado.ordem = dados.ordem_padrao || 'cresc_pct';
+    estado.ordem = dados.ordem_padrao || 'acima';
     document.getElementById('ordem').value = estado.ordem;
     const aviso = document.getElementById('aviso');
     const faltam = dados.filtros.dias_minimos_classificacao + 1 - dados.fotos;
@@ -456,7 +492,6 @@
       partes.push('<strong>Primeira foto dos votos guardada.</strong> O ranking aparece depois da próxima atualização, amanhã.');
     } else {
       if (faltam > 0) partes.push(`<strong>Histórico ainda curto.</strong> Os números “por semana” são estimados a partir dos dias que já existem (marcados com *). A tendência (exponencial, linear…) aparece em ${faltam} dia(s).`);
-      if (!dados.aceleracao_disponivel) partes.push(`A coluna <b>Aceleração</b> aparece em ${dados.dias_para_aceleracao} dia(s); até lá o ranking usa o crescimento na semana.`);
     }
     if (partes.length) { aviso.innerHTML = partes.join('<br>'); aviso.hidden = false; }
   }
