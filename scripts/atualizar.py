@@ -9,7 +9,7 @@ IMDb em alta — atualização diária.
    quais episódios ganharam votos e precisam ter a divisão de notas coletada.
 4. Compara com os dias anteriores e calcula:
    - "em alta": votos novos de hoje contra o normal de títulos parecidos (mesmo tipo,
-     tamanho e idade) nos últimos 30 dias;
+     tamanho e idade) nos últimos 30 dias, e por até um ano nos grupos raros;
    - tendência da curva (exponencial, acelerando, linear, esfriando), descontando o
      volume geral do IMDb em cada dia (fim de semana, feriado).
 5. Gera site/dados.json, que a página site/index.html mostra.
@@ -121,6 +121,27 @@ def carregar_dias(ate, quantos):
             votos[campos[0]] = int(ep) if ep and int(ep) > 0 else int(campos[1])
         resultado.append((d, votos))
     return resultado
+
+
+def atualizar_primeira_vez(hoje, foto):
+    """
+    Guarda o dia em que cada título entrou no histórico (historico/primeira_vez.tsv.gz).
+    Quem já estava na primeira foto fica sem data, porque pode ter estreado muito antes.
+    """
+    arq = PASTA_HIST / "primeira_vez.tsv.gz"
+    registro = {}
+    if arq.exists():
+        for t, data in ler_tsv_gz(arq):
+            registro[t] = dt.date.fromisoformat(data) if data else None
+    else:  # primeira vez: reconstrói com as fotos que já existem
+        datas = sorted(dt.date.fromisoformat(a.name[:10]) for a in PASTA_DIAS.glob("*.tsv.gz"))
+        for i, d in enumerate(datas):
+            for campos in ler_tsv_gz(PASTA_DIAS / f"{d.isoformat()}.tsv.gz"):
+                registro.setdefault(campos[0], d if i else None)
+    for t in foto:
+        registro.setdefault(t, hoje)
+    gravar_tsv_gz(arq, "tconst\tdata", ((t, d.isoformat() if d else "") for t, d in sorted(registro.items())))
+    return registro
 
 
 # ---------------------------------------------------------------- histórico de episódios
@@ -249,28 +270,62 @@ def media_aparada(valores, cortar=0.05):
     return sum(fica) / len(fica)
 
 
-def niveis_do_grupo(tipo, idade, log_tam):
-    """Do grupo mais parecido ao mais largo, para quando faltar título parecido."""
+def faixa_dias(primeira, dia):
+    """
+    Idade em dias, para títulos que entraram no histórico depois que ele começou
+    (cruzaram 200 votos): é quase sempre a semana da estreia. Títulos que já estavam
+    lá no começo não têm essa data (None).
+    """
+    if not primeira:
+        return None
+    dias = (dia - primeira).days
+    for limite, nome in ((7, "d0-6"), (14, "d7-13"), (28, "d14-27"), (56, "d28-55"),
+                         (112, "d56-111"), (224, "d112-223"), (365, "d224-364")):
+        if dias < limite:
+            return nome
+    return None
+
+
+def niveis_do_grupo(tipo, idade, log_tam, idade_dias=None):
+    """
+    Do grupo mais parecido ao mais largo, para quando faltar título parecido.
+    Com idade em dias conhecida, compara primeiro com títulos da mesma semana de vida.
+    """
     q = math.floor(log_tam * 4)  # quarto de potência de 10
-    return (
-        (tipo, idade, "q", q),
-        (tipo, idade, "m", math.floor(log_tam * 2)),  # meia potência de 10
-        (tipo, idade, "p", math.floor(log_tam)),      # potência de 10
+    m = math.floor(log_tam * 2)  # meia potência de 10
+    p = math.floor(log_tam)      # potência de 10
+    por_dias = ((tipo, idade_dias, "q", q), (tipo, idade_dias, "m", m),
+                (tipo, idade_dias, "p", p)) if idade_dias else ()
+    por_ano = ((tipo, idade, "q", q), (tipo, idade, "m", m), (tipo, idade, "p", p))
+    return por_dias + por_ano + (((tipo, idade_dias),) if idade_dias else ()) + (
         (tipo, idade),
         (tipo, "q", q),
         ("q", q),
     )
 
 
-def esperado_por_grupo(fotos, meta, cfg, fator):
+def chave_texto(chave):
+    return "|".join(str(x) for x in chave)
+
+
+def chave_de_texto(texto):
+    tipo, idade, q = texto.split("|")
+    return (tipo, idade, int(q))
+
+
+def esperado_por_grupo(fotos, meta, cfg, fator, primeira_vez):
     """
     Para cada título, quantos votos novos por dia seriam normais hoje para títulos
-    parecidos: mesmo tipo (filme ou série), mesma faixa de idade e tamanho parecido.
+    parecidos: mesmo tipo (filme ou série), mesma idade e tamanho parecido.
 
     A referência junta todos os dias guardados dos últimos 'dias_de_comparacao' dias,
     não só o dia de hoje: cada dia de cada título vira um exemplo de "título deste
-    tamanho e idade ganhou tanto por cento de votos". Assim, títulos raros (um
-    lançamento gigante) têm mais exemplos para comparar, e o grupo cresce com o tempo.
+    tamanho e idade ganhou tanto por cento de votos".
+    Grupos raros (poucos títulos, como lançamentos gigantes) ainda guardam os exemplos
+    de cada dia num arquivo à parte (pasta historico/comparacao) por até um ano;
+    assim a comparação deles fica mais precisa com o tempo, sem pesar a atualização.
+    Idade: em anos (ano de lançamento) para todos e, para quem entrou no histórico
+    depois que ele começou, também em semanas de vida, que é a comparação preferida.
     Cada exemplo é descontado do movimento geral do IMDb naquele dia (fim de semana,
     feriado), e o resultado é ajustado ao movimento de hoje.
     O próprio título não entra no grupo dele.
@@ -283,8 +338,18 @@ def esperado_por_grupo(fotos, meta, cfg, fator):
     hoje, f_hoje = fotos[-1]
     limite = hoje - dt.timedelta(days=cfg_a.get("dias_de_comparacao", 30))
 
+    def chaves_do_exemplo(t, m, dia, v0):
+        tipo = "serie" if m["tipo"] in TIPOS_SERIE else "filme"
+        q = math.floor(math.log10(v0) * 4)
+        chaves = [(tipo, faixa_idade(m["ano"], dia.year), q)]
+        idade_dias = faixa_dias(primeira_vez.get(t), dia)
+        if idade_dias:
+            chaves.append((tipo, idade_dias, q))
+        return chaves
+
     # exemplos guardados só no grupo mais fino; os grupos largos juntam os finos
     finos = defaultdict(lambda: ([], []))  # chave: (taxas, títulos)
+    de_hoje = []  # exemplos do último dia, para o arquivo dos grupos raros
     dias_usados = 0
     for (d0, f0), (d1, f1) in zip(fotos, fotos[1:]):
         if d1 <= limite:
@@ -293,23 +358,49 @@ def esperado_por_grupo(fotos, meta, cfg, fator):
         fs = [fator.get(d0 + dt.timedelta(days=k)) or 1.0 for k in range(1, dias + 1)]
         f_medio = sum(fs) / len(fs)
         dias_usados += 1
+        ultimo = d1 == hoje
         for t, v in f1.items():
             v0 = f0.get(t)
             m = meta.get(t)
             if m is None or not v0 or v0 <= 0:
                 continue
-            tipo = "serie" if m["tipo"] in TIPOS_SERIE else "filme"
-            chave = (tipo, faixa_idade(m["ano"], d1.year), math.floor(math.log10(v0) * 4))
-            taxas, titulos = finos[chave]
-            taxas.append((v - v0) / dias / v0 / f_medio)
+            taxa = (v - v0) / dias / v0 / f_medio
+            for chave in chaves_do_exemplo(t, m, d1, v0):
+                taxas, titulos = finos[chave]
+                taxas.append(taxa)
+                titulos.append(t)
+                if ultimo:
+                    de_hoje.append((chave, t, taxa))
+
+    # grupos raros: guarda os exemplos de hoje e junta os de antes da janela
+    pasta_longa = PASTA_HIST / "comparacao"
+    raro = cfg_a.get("grupo_raro_abaixo_de_titulos", 60)
+    distintos = {k: len(set(v[1])) for k, v in finos.items()}
+    raros = {k for k, n in distintos.items() if n < raro}
+    if dias_usados and de_hoje:
+        gravar_tsv_gz(pasta_longa / f"{hoje.isoformat()}.tsv.gz", "chave\ttconst\ttaxa",
+                      ((chave_texto(k), t, f"{x:.4g}") for k, t, x in de_hoje if k in raros))
+    apagar_antigos(pasta_longa, hoje, cfg_a.get("dias_de_comparacao_longa", 365))
+    dias_longos = 0
+    for arq in sorted(pasta_longa.glob("*.tsv.gz")):
+        if dt.date.fromisoformat(arq.name[:10]) > limite:
+            continue  # esses dias já estão na janela normal
+        dias_longos += 1
+        for chave, t, taxa in ler_tsv_gz(arq):
+            k = chave_de_texto(chave)
+            if k in finos and k not in raros:
+                continue  # o grupo já tem exemplos de sobra na janela normal
+            taxas, titulos = finos[k]
+            taxas.append(float(taxa))
             titulos.append(t)
 
     def membros(nivel):
         """Chaves finas que fazem parte de um grupo de qualquer nível."""
+        por_ano = [k for k in finos if not str(k[1]).startswith("d")]
         if nivel[0] == "q":
-            return [k for k in finos if k[2] == nivel[1]]
+            return [k for k in por_ano if k[2] == nivel[1]]
         if len(nivel) == 3:  # (tipo, "q", q): todas as idades
-            return [k for k in finos if k[0] == nivel[0] and k[2] == nivel[2]]
+            return [k for k in por_ano if k[0] == nivel[0] and k[2] == nivel[2]]
         if len(nivel) == 2:  # (tipo, idade): todos os tamanhos
             return [k for k in finos if k[:2] == nivel]
         tipo, idade, escala, n = nivel
@@ -339,7 +430,9 @@ def esperado_por_grupo(fotos, meta, cfg, fator):
         if m is None or not v0 or v0 <= 0:
             continue
         tipo = "serie" if m["tipo"] in TIPOS_SERIE else "filme"
-        for nivel in niveis_do_grupo(tipo, faixa_idade(m["ano"], hoje.year), math.log10(v0)):
+        niveis = niveis_do_grupo(tipo, faixa_idade(m["ano"], hoje.year), math.log10(v0),
+                                 faixa_dias(primeira_vez.get(t), hoje))
+        for nivel in niveis:
             normal, taxas, titulos, contagem = grupo(nivel)
             if normal is None:
                 continue
@@ -351,7 +444,7 @@ def esperado_por_grupo(fotos, meta, cfg, fator):
                     normal = media_aparada([x for x, u in zip(taxas, titulos) if u != t])
             esperado[t] = max(normal * v0 * fator_hoje, 1.0)
             break
-    return esperado, dias_usados
+    return esperado, dias_usados, dias_longos
 
 
 # ---------------------------------------------------------------- notas (divisão de 1 a 10)
@@ -388,7 +481,7 @@ def aprovacao(tconst, m, notas, eps_da_serie):
     return {"pct_pos": round(sum(medias) / len(medias) * 100, 6)}
 
 
-def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
+def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie, primeira_vez):
     hoje, votos_hoje = fotos[-1]
     cfg_c = cfg["classificacao"]
     dias_min = cfg_c["dias_minimos"]
@@ -398,7 +491,7 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
     vol = volume_diario(fotos)
     vol_ref = statistics.median(vol.values()) if vol else 0
     fator = {d: (v / vol_ref if vol_ref else 1.0) for d, v in vol.items()}
-    esperado, dias_comparacao = esperado_por_grupo(fotos, meta, cfg, fator)
+    esperado, dias_comparacao, dias_longos = esperado_por_grupo(fotos, meta, cfg, fator, primeira_vez)
 
     titulos, candidatos_diag, novos_do_dia = [], [], {}
     for tconst, v_hoje in votos_hoje.items():
@@ -503,6 +596,7 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
     extra = {
         "ordem_padrao": "acima",
         "dias_de_comparacao": dias_comparacao,
+        "dias_de_comparacao_grupos_raros": dias_longos,
         "volume_diario": [
             {"data": d.isoformat(), "votos": round(v), "fator": round(fator[d], 2)}
             for d, v in sorted(vol.items())
@@ -627,6 +721,8 @@ def main():
 
     salvar_dia(hoje, foto)
     apagar_antigos(PASTA_DIAS, hoje, cfg["dias_guardados"])
+    primeira_vez = atualizar_primeira_vez(hoje, foto)
+    log(f"  {sum(1 for d in primeira_vez.values() if d):,} títulos com dia de entrada conhecido")
 
     episodios = [e for e in episodios if e[1] in foto]
     log(f"Guardando {len(episodios):,} episódios...")
@@ -642,7 +738,7 @@ def main():
             if ep in notas:
                 eps_da_serie[serie].append((ep, temporada))
         log(f"Divisões de notas coletadas: {len(notas):,}")
-        titulos, diag, extra = calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie)
+        titulos, diag, extra = calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie, primeira_vez)
     else:
         titulos, diag, extra = [], None, {"ordem_padrao": "acima", "volume_diario": [], "diagnostico_coleta": []}
     log(f"Títulos que passaram no filtro: {len(titulos):,}")
