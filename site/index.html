@@ -196,7 +196,7 @@
       <option value="serie">Só séries</option>
     </select>
     <select id="ordem" aria-label="Ordenar por">
-      <option value="acima">Mais acima do esperado para o tamanho</option>
+      <option value="acima">Mais acelerando</option>
       <option value="cresc_pct">Maior crescimento na semana (%)</option>
       <option value="cresc_hoje_pct">Maior crescimento hoje (%)</option>
       <option value="novos_semana">Mais votos novos na semana</option>
@@ -206,7 +206,7 @@
     <div class="chips" id="chips" aria-label="Tendência">
       <button class="chip" data-classe="" aria-pressed="true">Todas</button>
       <button class="chip" data-classe="exponencial" aria-pressed="false">Exponencial</button>
-      <button class="chip" data-classe="acelerando" aria-pressed="false">Acelerando</button>
+      <button class="chip" data-classe="acelerando" aria-pressed="false">Subindo</button>
       <button class="chip" data-classe="linear" aria-pressed="false">Linear</button>
       <button class="chip" data-classe="esfriando" aria-pressed="false">Esfriando</button>
       <button class="chip" data-classe="pouco_volume" aria-pressed="false">Pouco volume</button>
@@ -223,7 +223,7 @@
     <button data-ordem="novos_hoje">Novos hoje</button>
     <button data-ordem="novos_semana">Média/dia (7d)</button>
     <button data-ordem="cresc_pct">Cresc. semana</button>
-    <button data-ordem="acima">Acima do esperado</button>
+    <button data-ordem="acima">Acelerando</button>
     <span class="esq">Votos novos por dia</span>
     <span class="esq">Tendência</span>
   </div>
@@ -235,14 +235,14 @@
       <li><b>Votos novos hoje</b>: quantos votos o título ganhou desde a última atualização do IMDb.</li>
       <li><b>Média/dia (7d)</b>: média de votos novos por dia nos últimos 7 dias.</li>
       <li><b>Crescimento na semana</b>: votos ganhos em 7 dias em relação ao que o título tinha antes. É o que coloca uma série pequena que está estourando acima de uma grande que ganha o mesmo número de votos.</li>
-      <li><b>Acima do esperado</b>: quantas vezes mais votos o título ganhou hoje do que seria normal. São duas comparações, e vale a menor: contra títulos parecidos (mesmo tipo, mesmo tamanho e mesma idade) e contra o próprio título nos dias anteriores. Assim, um clássico que sempre ganha muitos votos só sobe se estiver acima do normal dele também. <b>×10</b> quer dizer dez vezes o normal. A conta já desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. É a ordem padrão do ranking. Passe o mouse sobre o número para ver as duas comparações.</li>
+      <li><b>Acelerando</b>: votos de hoje divididos pelo normal esperado para o título. <b>×10</b> quer dizer dez vezes o normal. O normal esperado mistura duas referências, conforme a idade do título: para um lançamento do ano, é o que títulos parecidos (mesmo tipo, tamanho e idade) ganham; para um título de 3 anos ou mais, é o que ele mesmo ganhava nos dias anteriores; no meio, uma mistura. Assim, um sucesso novo aparece por estar acima dos parecidos, e um clássico só aparece se sair do próprio padrão. A conta desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. É a ordem padrão do ranking. Passe o mouse sobre o número para ver de onde veio.</li>
       <li><b>Séries</b>: são medidas pelos votos dos episódios, não pelos da página da série.</li>
-      <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scale(-1,1)"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scale(-1,-1)"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
+      <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="0 0 24 24" fill="currentColor" style="transform:scale(-1,1)"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="0 0 24 24" fill="currentColor" style="transform:scale(-1,-1)"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
       <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
       <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias. Ela desconta o movimento geral do IMDb em cada dia (fins de semana e feriados têm mais votos para todo mundo):
         <ul>
           <li><span class="badge b-exponencial">▲▲ Exponencial</span> ganha uma proporção parecida a mais a cada dia, de forma regular.</li>
-          <li><span class="badge b-acelerando">▲ Acelerando</span> ganha mais votos por dia do que no começo da semana, mas sem padrão regular.</li>
+          <li><span class="badge b-acelerando">▲ Subindo</span> ganha mais votos por dia do que no começo da semana, mas sem padrão regular.</li>
           <li><span class="badge b-linear">■ Linear</span> ganha mais ou menos o mesmo tanto todo dia.</li>
           <li><span class="badge b-esfriando">▼ Esfriando</span> ganha menos votos por dia do que no começo da semana.</li>
           <li><span class="badge b-pouco_volume">pouco volume</span> ganha poucos votos por dia; nesse nível a curva sobe e desce por acaso, então não dá para classificar.</li>
@@ -276,14 +276,14 @@
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CLASSES = {
-    exponencial: '▲▲ Exponencial', acelerando: '▲ Acelerando',
+    exponencial: '▲▲ Exponencial', acelerando: '▲ Subindo',
     linear: '■ Linear', esfriando: '▼ Esfriando', pouco_volume: 'pouco volume'
   };
   const vezes = v => v === null || v === undefined ? '—' : '×' + (v >= 10 ? fmt.format(Math.round(v)) : fmt1.format(v));
 
   // joinha minimalista com o dedão para a esquerda; o negativo é o mesmo desenho espelhado de cima para baixo
-  const JOINHA = '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>';
-  const icone = gostou => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scale(-1,${gostou ? 1 : -1})">${JOINHA}</svg>`;
+  const JOINHA = '<path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/>';
+  const icone = gostou => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="transform:scale(-1,${gostou ? 1 : -1})">${JOINHA}</svg>`;
 
   // arredonda para inteiro: exatamente ,5 vai para baixo; qualquer coisa acima de ,5 vai para cima
   function arredondar(numerador, denominador) {
@@ -389,10 +389,13 @@
   }
 
   function dicaAcima(t) {
-    if (t.acima === null) return 'Sem títulos parecidos suficientes para comparar';
-    let texto = `Ganhou ${fmt.format(Math.round(t.novos_hoje))} votos hoje. Títulos parecidos ganham uns ${fmt.format(Math.round(t.esperado_hoje))} (${vezes(t.acima_pares)})`;
-    if (t.normal_proprio !== null && t.normal_proprio !== undefined) texto += `; o normal dele é uns ${fmt.format(Math.round(t.normal_proprio))} por dia (${vezes(t.acima_proprio)})`;
-    return texto + '. Vale o menor.';
+    if (t.acima === null) return 'Ainda sem referência para comparar';
+    const n = v => fmt.format(Math.round(v));
+    const partes = [];
+    if (t.esperado_pares !== null) partes.push(`títulos parecidos ganham uns ${n(t.esperado_pares)}`);
+    if (t.normal_proprio !== null) partes.push(`o normal dele é uns ${n(t.normal_proprio)}`);
+    const peso = Math.round((t.peso_proprio || 0) * 100);
+    return `Ganhou ${n(t.novos_hoje)} votos hoje. Normal esperado: ${n(t.esperado_hoje)} (${partes.join('; ')}; peso do próprio histórico: ${peso}%).`;
   }
 
   function linhaHTML(t) {
@@ -409,7 +412,7 @@
       <div class="num c-hoje"><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
       <div class="num c-media"${janela}><span class="rot">Média/dia</span>${fmt.format(Math.round(t.media_7d))}<small>+${fmt.format(t.novos_semana)}/sem${t.dias_janela < 7 ? '*' : ''}</small></div>
       <div class="num c-cresc"${janela}><span class="rot">Cresc. 7d</span>${pct(t.cresc_pct)}</div>
-      <div class="num c-acel forte" title="${dicaAcima(t)}"><span class="rot">Acima do esperado</span>${vezes(t.acima)}</div>
+      <div class="num c-acel forte" title="${dicaAcima(t)}"><span class="rot">Acelerando</span>${vezes(t.acima)}</div>
       <div class="curva">${curvaSVG(aparar(t.curva))}</div>
       <div class="c-classe">${badgeClasse(t)}</div>`;
   }
@@ -437,8 +440,8 @@
     const total = dados.total_no_filtro;
     const mostrados = dados.titulos.length;
     document.getElementById('contagem').textContent =
-      `${fmt.format(lista.length)} título(s) na lista` +
-      (total > mostrados ? ` · a página mostra os ${fmt.format(mostrados)} primeiros do ranking, de ${fmt.format(total)} que passaram no filtro` : '');
+      `${fmt.format(Math.min(lista.length, 400))} título(s) nesta ordem` +
+      (total > mostrados ? ` · ${fmt.format(total)} passaram no filtro; a página traz os 400 primeiros de cada ordenação` : '');
     if (!lista.length) {
       el.innerHTML = `<div class="vazio">${dados.titulos.length ? 'Nenhum título com esses filtros.' : 'Ainda não há ranking. Ele aparece depois da segunda atualização.'}</div>`;
       return;
