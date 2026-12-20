@@ -237,12 +237,21 @@ def faixa_idade(ano, ano_hoje):
     return "10+"
 
 
+def media_aparada(valores, cortar=0.05):
+    """Média sem os 5% maiores valores, para os próprios títulos que estão estourando não inflarem o 'normal'."""
+    ordenados = sorted(valores)
+    fica = ordenados[: max(1, len(ordenados) - math.ceil(len(ordenados) * cortar))]
+    return sum(fica) / len(fica)
+
+
 def esperado_por_grupo(fotos, meta, cfg):
     """
     Para cada título, quantos votos novos por dia títulos parecidos ganharam hoje.
-    'Parecido' = mesmo tipo (filme ou série), mesma faixa de tamanho (quartos de
-    potência de 10) e mesma faixa de idade. Usa a mediana do crescimento do grupo;
-    se o grupo tiver poucos títulos, junta as idades e, depois, os tipos.
+    'Parecido' = mesmo tipo (filme ou série), mesma faixa de idade e faixa de tamanho
+    parecida. Se o grupo tiver poucos títulos, a faixa de tamanho é alargada antes de
+    misturar idades, porque a idade é o que mais muda o ritmo de votos (lançamentos
+    ganham muito mais votos que títulos antigos do mesmo tamanho).
+    O 'normal' do grupo é a média do crescimento sem os 5% maiores.
     """
     (d0, f0), (d1, f1) = fotos[-2], fotos[-1]
     dias = (d1 - d0).days
@@ -255,19 +264,26 @@ def esperado_por_grupo(fotos, meta, cfg):
             continue
         m = meta[t]
         tipo = "serie" if m["tipo"] in TIPOS_SERIE else "filme"
-        tam = math.floor(math.log10(v0) * 4)
         idade = faixa_idade(m["ano"], d1.year)
-        taxa = (v - v0) / dias / v0
-        niveis = ((tipo, tam, idade), (tipo, tam), (tam,))
+        log_tam = math.log10(v0)
+        niveis = (
+            (tipo, idade, "q", math.floor(log_tam * 4)),  # quarto de potência de 10
+            (tipo, idade, "m", math.floor(log_tam * 2)),  # meia potência de 10
+            (tipo, idade, "p", math.floor(log_tam)),      # potência de 10
+            (tipo, idade),
+            (tipo, "q", math.floor(log_tam * 4)),
+            ("q", math.floor(log_tam * 4)),
+        )
         chaves[t] = (niveis, v0)
+        taxa = (v - v0) / dias / v0
         for chave in niveis:
             taxas[chave].append(taxa)
-    medianas = {k: statistics.median(v) for k, v in taxas.items() if len(v) >= minimo}
+    normais = {k: media_aparada(v) for k, v in taxas.items() if len(v) >= minimo}
     esperado = {}
     for t, (niveis, v0) in chaves.items():
-        mediana = next((medianas[k] for k in niveis if k in medianas), None)
-        if mediana is not None:
-            esperado[t] = max(mediana * v0, 1.0)
+        normal = next((normais[k] for k in niveis if k in normais), None)
+        if normal is not None:
+            esperado[t] = max(normal * v0, 1.0)
     return esperado
 
 
