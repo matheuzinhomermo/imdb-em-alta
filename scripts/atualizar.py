@@ -4,14 +4,15 @@ IMDb em alta — atualização diária.
 
 1. Baixa os arquivos gratuitos do IMDb (datasets.imdbws.com, uso pessoal e não comercial).
 2. Guarda uma "foto" com o número de votos de cada filme/série (pasta historico/dias).
-   Nas séries, soma também os votos dos episódios, que reagem antes a uma temporada nova.
-3. Compara com os dias anteriores e calcula:
-   - crescimento na semana em relação ao total de votos;
-   - aceleração: ritmo desta semana contra o ritmo normal do próprio título;
-   - tendência da curva (exponencial, acelerando, linear, esfriando).
-   Tendência e aceleração descontam o volume geral do IMDb em cada dia
-   (fim de semana, feriado), para não confundir isso com o título estourando.
-4. Gera site/dados.json, que a página site/index.html mostra.
+   Filmes são medidos pelos próprios votos; séries, pela soma dos votos dos episódios.
+3. Guarda também os votos de cada episódio (pasta historico/episodios), para saber
+   quais episódios ganharam votos e precisam ter a divisão de notas coletada.
+4. Compara com os dias anteriores e calcula:
+   - "acima do esperado": votos novos de hoje contra os de títulos do mesmo tipo,
+     tamanho e idade;
+   - tendência da curva (exponencial, acelerando, linear, esfriando), descontando o
+     volume geral do IMDb em cada dia (fim de semana, feriado).
+5. Gera site/dados.json, que a página site/index.html mostra.
 
 Só usa a biblioteca padrão do Python; não precisa instalar nada.
 """
@@ -26,11 +27,13 @@ import statistics
 import tempfile
 import time
 import urllib.request
+from collections import defaultdict
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 PASTA_HIST = Path(os.environ.get("PASTA_HISTORICO", RAIZ / "historico"))
 PASTA_DIAS = PASTA_HIST / "dias"
+PASTA_EP = PASTA_HIST / "episodios"
 PASTA_SITE = Path(os.environ.get("PASTA_SITE", RAIZ / "site"))
 URL_BASE = os.environ.get("IMDB_URL_BASE", "https://datasets.imdbws.com").rstrip("/")
 
@@ -40,7 +43,6 @@ NOMES_TIPO = {
     "tvShort": "Curta de TV", "video": "Vídeo", "videoGame": "Jogo",
 }
 TIPOS_SERIE = {"tvSeries", "tvMiniSeries"}
-UM_DIA = dt.timedelta(days=1)
 
 
 def log(msg):
@@ -52,7 +54,7 @@ def carregar_config():
         return json.load(f)
 
 
-# ---------------------------------------------------------------- download
+# ---------------------------------------------------------------- arquivos
 
 def baixar(nome, destino, tentativas=4):
     """Baixa um arquivo do IMDb e devolve a data de atualização informada pelo servidor."""
@@ -63,8 +65,7 @@ def baixar(nome, destino, tentativas=4):
             with urllib.request.urlopen(req, timeout=600) as r, open(destino, "wb") as f:
                 shutil.copyfileobj(r, f, 1 << 20)
                 modificado = r.headers.get("Last-Modified")
-            tamanho = destino.stat().st_size / 1e6
-            log(f"  baixado {nome} ({tamanho:.1f} MB)")
+            log(f"  baixado {nome} ({destino.stat().st_size / 1e6:.1f} MB)")
             return email.utils.parsedate_to_datetime(modificado) if modificado else None
         except Exception as e:  # rede instável: tenta de novo
             log(f"  falha ao baixar {nome} (tentativa {i}): {e}")
@@ -73,37 +74,43 @@ def baixar(nome, destino, tentativas=4):
             time.sleep(30 * i)
 
 
-def ler_tsv_gz(caminho):
+def ler_tsv_gz(caminho, pular_cabecalho=True):
     with gzip.open(caminho, "rt", encoding="utf-8", newline="\n") as f:
-        next(f)  # cabeçalho
+        if pular_cabecalho:
+            next(f)
         for linha in f:
             yield linha.rstrip("\n").split("\t")
 
 
-# ---------------------------------------------------------------- histórico
-
-def salvar_dia(data, foto):
-    """foto: {tconst: (votos do título, votos somados dos episódios)}"""
-    PASTA_DIAS.mkdir(parents=True, exist_ok=True)
-    caminho = PASTA_DIAS / f"{data.isoformat()}.tsv.gz"
+def gravar_tsv_gz(caminho, cabecalho, linhas):
+    caminho.parent.mkdir(parents=True, exist_ok=True)
     # mtime=0 deixa o arquivo idêntico byte a byte quando o conteúdo não muda
     with open(caminho, "wb") as bruto, gzip.GzipFile(fileobj=bruto, mode="wb", mtime=0) as gz:
-        gz.write(b"tconst\tvotos\tvotos_episodios\n")
-        for tconst in sorted(foto):
-            proprio, ep = foto[tconst]
-            gz.write(f"{tconst}\t{proprio}\t{ep or ''}\n".encode())
-    return caminho
+        gz.write((cabecalho + "\n").encode())
+        for campos in linhas:
+            gz.write(("\t".join(str(c) for c in campos) + "\n").encode())
 
 
-def apagar_antigos(hoje, dias_guardados):
-    limite = hoje - dt.timedelta(days=dias_guardados)
-    for arq in PASTA_DIAS.glob("*.tsv.gz"):
+# ---------------------------------------------------------------- histórico de títulos
+
+def salvar_dia(data, foto):
+    """foto: {tconst: (votos do próprio título, votos somados dos episódios)}"""
+    gravar_tsv_gz(PASTA_DIAS / f"{data.isoformat()}.tsv.gz", "tconst\tvotos\tvotos_episodios",
+                  ((t, foto[t][0], foto[t][1] or "") for t in sorted(foto)))
+
+
+def apagar_antigos(pasta, hoje, dias):
+    limite = hoje - dt.timedelta(days=dias)
+    for arq in pasta.glob("*.tsv.gz"):
         if dt.date.fromisoformat(arq.name[:10]) < limite:
             arq.unlink()
 
 
 def carregar_dias(ate, quantos):
-    """Lê as fotos mais recentes (até a data 'ate'). Devolve [(data, {tconst: votos totais})]."""
+    """
+    Lê as fotos mais recentes (até a data 'ate'). Devolve [(data, {tconst: tamanho})],
+    onde tamanho é o total de votos do filme ou a soma dos votos dos episódios da série.
+    """
     datas = sorted(dt.date.fromisoformat(a.name[:10]) for a in PASTA_DIAS.glob("*.tsv.gz"))
     datas = [d for d in datas if d <= ate][-quantos:]
     resultado = []
@@ -111,9 +118,53 @@ def carregar_dias(ate, quantos):
         votos = {}
         for campos in ler_tsv_gz(PASTA_DIAS / f"{d.isoformat()}.tsv.gz"):
             ep = campos[2] if len(campos) > 2 else ""
-            votos[campos[0]] = int(campos[1]) + (int(ep) if ep else 0)
+            votos[campos[0]] = int(ep) if ep and int(ep) > 0 else int(campos[1])
         resultado.append((d, votos))
     return resultado
+
+
+# ---------------------------------------------------------------- histórico de episódios
+
+def ler_estado_episodios(caminho):
+    """Devolve (data, {episodio: votos}) de um arquivo de estado, ou (None, {})."""
+    if not caminho.exists():
+        return None, {}
+    linhas = ler_tsv_gz(caminho, pular_cabecalho=False)
+    data = dt.date.fromisoformat(next(linhas)[0].split("=")[1])
+    next(linhas)  # nomes das colunas
+    return data, {c[0]: int(c[4]) for c in linhas}
+
+
+def salvar_episodios(hoje, episodios, cfg):
+    """
+    episodios: [(episodio, serie, temporada, numero, votos)].
+    Mantém dois estados completos (o de hoje e o do último dia anterior) e um arquivo
+    por dia só com os episódios que ganharam ou perderam votos.
+    Devolve {serie: [votos novos de cada episódio que mudou]}.
+    """
+    atual, anterior = PASTA_EP / "atual.tsv.gz", PASTA_EP / "anterior.tsv.gz"
+    data_atual, estado_atual = ler_estado_episodios(atual)
+    if data_atual is not None and data_atual < hoje:
+        shutil.copyfile(atual, anterior)  # o estado de ontem vira a referência
+        data_ref, ref = data_atual, estado_atual
+    else:
+        data_ref, ref = ler_estado_episodios(anterior)
+
+    gravar_tsv_gz(atual, f"data={hoje.isoformat()}\nepisodio\tserie\ttemporada\tnumero\tvotos",
+                  sorted(episodios))
+
+    mudancas, por_serie = [], defaultdict(list)
+    if data_ref is not None:
+        for ep, serie, _temp, _num, votos in episodios:
+            novos = votos - ref.get(ep, 0)
+            if novos:
+                mudancas.append((ep, serie, novos))
+                por_serie[serie].append(novos)
+        gravar_tsv_gz(PASTA_EP / "dias" / f"{hoje.isoformat()}.tsv.gz",
+                      f"desde={data_ref.isoformat()}\nepisodio\tserie\tvotos_novos", sorted(mudancas))
+        log(f"  {len(mudancas):,} episódios mudaram desde {data_ref}")
+    apagar_antigos(PASTA_EP / "dias", hoje, cfg["coleta_de_notas"]["dias_de_episodios_guardados"])
+    return por_serie
 
 
 # ---------------------------------------------------------------- cálculos
@@ -127,20 +178,16 @@ def espalhar(pontos):
     ritmo = {}
     for (d0, v0), (d1, v1) in zip(pontos, pontos[1:]):
         dias = (d1 - d0).days
-        por_dia = (v1 - v0) / dias
         for k in range(1, dias + 1):
-            ritmo[d0 + dt.timedelta(days=k)] = por_dia
+            ritmo[d0 + dt.timedelta(days=k)] = (v1 - v0) / dias
     return ritmo
 
 
 def volume_diario(fotos):
     """Total de votos novos por dia, somando todos os títulos acompanhados."""
-    pontos = []
+    vol = {}
     for (d0, f0), (d1, f1) in zip(fotos, fotos[1:]):
         total = sum(max(v - f0[t], 0) for t, v in f1.items() if t in f0)
-        pontos.append((d0, d1, total))
-    vol = {}
-    for d0, d1, total in pontos:
         dias = (d1 - d0).days
         for k in range(1, dias + 1):
             vol[d0 + dt.timedelta(days=k)] = total / dias
@@ -174,38 +221,69 @@ def classificar(ultimos, cfg_c):
         classe = "exponencial"
     else:
         classe = "acelerando"
-    return classe, razao, math.exp(inclinacao) - 1, regularidade
+    return classe, math.exp(inclinacao) - 1, regularidade
 
 
-def calcular(cfg, fotos, meta, notas, n_episodios):
+def faixa_idade(ano, ano_hoje):
+    idade = ano_hoje - ano if ano else 99
+    if idade <= 0:
+        return "0"
+    if idade == 1:
+        return "1"
+    if idade <= 4:
+        return "2-4"
+    if idade <= 9:
+        return "5-9"
+    return "10+"
+
+
+def esperado_por_grupo(fotos, meta, cfg):
+    """
+    Para cada título, quantos votos novos por dia títulos parecidos ganharam hoje.
+    'Parecido' = mesmo tipo (filme ou série), mesma faixa de tamanho (quartos de
+    potência de 10) e mesma faixa de idade. Usa a mediana do crescimento do grupo;
+    se o grupo tiver poucos títulos, junta as idades e, depois, os tipos.
+    """
+    (d0, f0), (d1, f1) = fotos[-2], fotos[-1]
+    dias = (d1 - d0).days
+    minimo = cfg["acima_do_esperado"]["min_titulos_no_grupo"]
+    taxas = defaultdict(list)
+    chaves = {}
+    for t, v in f1.items():
+        v0 = f0.get(t)
+        if t not in meta or not v0 or v0 <= 0:
+            continue
+        m = meta[t]
+        tipo = "serie" if m["tipo"] in TIPOS_SERIE else "filme"
+        tam = math.floor(math.log10(v0) * 4)
+        idade = faixa_idade(m["ano"], d1.year)
+        taxa = (v - v0) / dias / v0
+        niveis = ((tipo, tam, idade), (tipo, tam), (tam,))
+        chaves[t] = (niveis, v0)
+        for chave in niveis:
+            taxas[chave].append(taxa)
+    medianas = {k: statistics.median(v) for k, v in taxas.items() if len(v) >= minimo}
+    esperado = {}
+    for t, (niveis, v0) in chaves.items():
+        mediana = next((medianas[k] for k in niveis if k in medianas), None)
+        if mediana is not None:
+            esperado[t] = max(mediana * v0, 1.0)
+    return esperado
+
+
+def calcular(cfg, fotos, meta, ep_por_serie):
     hoje, votos_hoje = fotos[-1]
-    inicio_hist = fotos[0][0]
     cfg_c = cfg["classificacao"]
-    cfg_a = cfg["aceleracao"]
     dias_min = cfg_c["dias_minimos"]
     dias_curva = cfg["dias_na_curva"]
-    piso = cfg["guardar_a_partir_de_votos"]
     ano_estreia = (hoje - dt.timedelta(days=cfg["estreia_dias"])).year
 
-    # volume geral do IMDb por dia; fator 1,0 = dia normal
     vol = volume_diario(fotos)
     vol_ref = statistics.median(vol.values()) if vol else 0
     fator = {d: (v / vol_ref if vol_ref else 1.0) for d, v in vol.items()}
+    esperado = esperado_por_grupo(fotos, meta, cfg)
 
-    def normalizar(ritmo):
-        return {d: r / fator[d] if fator.get(d) else r for d, r in ritmo.items()}
-
-    # janelas da aceleração
-    fim_base = hoje - dt.timedelta(days=cfg_a["dias_recentes"])
-    ini_base = max(inicio_hist, fim_base - dt.timedelta(days=cfg_a["dias_base_max"]))
-    dias_base = (fim_base - ini_base).days
-    tem_aceleracao = dias_base >= cfg_a["dias_base_min"]
-    k = cfg_a["suavizacao_votos_dia"]
-    dias_recentes = [hoje - dt.timedelta(days=i) for i in range(cfg_a["dias_recentes"])]
-    dias_da_base = [fim_base - dt.timedelta(days=i) for i in range(dias_base)]
-
-    titulos = []
-    candidatos_diag = []
+    titulos, candidatos_diag, novos_do_dia = [], [], {}
     for tconst, v_hoje in votos_hoje.items():
         if tconst not in meta:
             continue
@@ -213,27 +291,35 @@ def calcular(cfg, fotos, meta, notas, n_episodios):
         if len(pontos) < 2:
             continue
 
+        d_ant, v_ant = pontos[-2]
+        novos_hoje = (v_hoje - v_ant) / (hoje - d_ant).days
+        novos_do_dia[tconst] = novos_hoje
+
         # janela de até 7 dias para trás
         alvo = hoje - dt.timedelta(days=7)
         base_d, base_v = next((d, v) for d, v in pontos if d >= alvo)
-        if base_d == hoje:  # sem foto anterior dentro da janela, usa a mais recente antes dela
+        if base_d == hoje:
             base_d, base_v = pontos[-2]
         dias_janela = (hoje - base_d).days
-        novos_janela = v_hoje - base_v
-        media_dia = novos_janela / dias_janela
-        novos_semana = media_dia * 7  # se houver menos de 7 dias, é uma estimativa
+        media_dia = (v_hoje - base_v) / dias_janela
+        novos_semana = media_dia * 7  # com menos de 7 dias, é uma estimativa
         cresc = novos_semana / base_v * 100 if base_v else 0.0
 
         candidatos_diag.append((v_hoje, novos_semana))
         if v_hoje < cfg["min_votos_total"] or novos_semana < cfg["min_votos_novos_semana"]:
             continue
 
-        d_ant, v_ant = pontos[-2]
-        novos_hoje = (v_hoje - v_ant) / (hoje - d_ant).days
-        cresc_hoje = novos_hoje / v_ant * 100 if v_ant else 0.0
+        # ---- acima do esperado para o tamanho. Estimativa conservadora: desconta
+        # 3 vezes a raiz dos votos de hoje, que é o quanto esse número costuma variar
+        # por acaso. Assim 14 votos contra 1 esperado não viram "×14".
+        acima = esp = None
+        if tconst in esperado:
+            esp = max(esperado[tconst], 2.0)
+            n = max(novos_hoje, 0)
+            acima = max(0.0, n - 3 * math.sqrt(n)) / esp
 
         ritmo = espalhar(pontos)
-        ritmo_n = normalizar(ritmo)
+        ritmo_n = {d: r / fator[d] if fator.get(d) else r for d, r in ritmo.items()}
         curva = []
         for i in range(dias_curva - 1, -1, -1):
             d = hoje - dt.timedelta(days=i)
@@ -247,83 +333,49 @@ def calcular(cfg, fotos, meta, notas, n_episodios):
             if sum(ultimos) / len(ultimos) < cfg_c["classificar_a_partir_de_votos_dia"]:
                 classe = "pouco_volume"  # com poucos votos por dia, a curva é quase só sorte
             else:
-                classe, _, taxa, regular = classificar(ultimos, cfg_c)
-                # salto de um dia: um único dia com muito mais votos que o normal da semana
+                classe, taxa, regular = classificar(ultimos, cfg_c)
                 ordenados = sorted(ultimos)
                 normal = ordenados[:-1][len(ordenados[:-1]) // 2]
                 salto = (ordenados[-1] >= 50 and ordenados[-1] > 4 * max(normal, 1)
                          and ordenados[-2] < 2 * max(normal, 1))
 
-        # ---- aceleração: ritmo desta semana contra o ritmo normal do próprio título
-        aceleracao = recente_dia = base_dia = None
-        if tem_aceleracao:
-            rec = [ritmo_n[d] for d in dias_recentes if d in ritmo_n]
-            if rec:
-                recente_dia = sum(rec) / len(rec)
-                primeiro_d, primeiro_v = pontos[0]
-                if primeiro_d >= fim_base:
-                    # o título nem era acompanhado antes desta semana: tinha menos de
-                    # 'guardar_a_partir_de_votos' votos, então o ritmo normal era quase zero
-                    base_dia = 0.0
-                else:
-                    base = []
-                    # dias antes da primeira foto do título (ele tinha menos votos que o piso):
-                    # estima que saiu de metade do piso até o valor da primeira foto
-                    descobertos = (primeiro_d - ini_base).days
-                    if descobertos > 0:
-                        partida = min(piso / 2, primeiro_v)
-                        estimado = (primeiro_v - partida) / descobertos
-                    for d in dias_da_base:
-                        if d in ritmo_n:
-                            base.append(ritmo_n[d])
-                        elif d <= primeiro_d and descobertos > 0:
-                            base.append(estimado / fator.get(d, 1.0) if fator.get(d) else estimado)
-                    base_dia = sum(base) / len(base) if base else None
-                if base_dia is not None:
-                    aceleracao = (max(recente_dia, 0) + k) / (max(base_dia, 0) + k)
-
         m = meta[tconst]
         titulos.append({
             "id": tconst,
             "titulo": m["titulo"],
-            "original": m["original"] if m["original"] != m["titulo"] else None,
             "tipo": NOMES_TIPO.get(m["tipo"], m["tipo"]),
+            "serie": m["tipo"] in TIPOS_SERIE,
             "ano": m["ano"],
             "ano_fim": m["ano_fim"],
-            "generos": m["generos"],
-            "nota": notas.get(tconst),
-            "episodios": n_episodios.get(tconst, 0),
             "votos": v_hoje,
             "novos_hoje": round(novos_hoje, 1),
-            "cresc_hoje_pct": round(cresc_hoje, 3),
+            "cresc_hoje_pct": round(novos_hoje / v_ant * 100, 3) if v_ant else 0.0,
             "media_7d": round(media_dia, 1),
             "novos_semana": round(novos_semana),
             "cresc_pct": round(cresc, 3),
             "dias_janela": dias_janela,
-            "aceleracao": round(aceleracao, 2) if aceleracao is not None else None,
-            "ritmo_recente": round(recente_dia, 1) if recente_dia is not None else None,
-            "ritmo_normal": round(base_dia, 1) if base_dia is not None else None,
+            "acima": round(acima, 2) if acima is not None else None,
+            "esperado_hoje": round(esp, 1) if esp is not None else None,
             "classe": classe,
             "taxa_diaria": round(taxa, 3) if taxa is not None else None,
             "regularidade": round(regular, 2) if regular is not None else None,
             "salto": salto,
             "estreia": bool(m["ano"] and m["ano"] >= ano_estreia),
+            "aprovacao": None,  # divisão das notas de 1 a 10, quando for coletada
             "curva": curva,
         })
 
-    ordem = "aceleracao" if tem_aceleracao else "cresc_pct"
-    titulos.sort(key=lambda t: (t[ordem] is not None, t[ordem] or 0, t["cresc_pct"]), reverse=True)
+    titulos.sort(key=lambda t: (t["acima"] is not None, t["acima"] or 0, t["cresc_pct"]), reverse=True)
     for i, t in enumerate(titulos, 1):
         t["posicao"] = i
 
     extra = {
-        "ordem_padrao": ordem,
-        "aceleracao_disponivel": tem_aceleracao,
-        "dias_para_aceleracao": max(0, cfg_a["dias_recentes"] + cfg_a["dias_base_min"] - (hoje - inicio_hist).days),
+        "ordem_padrao": "acima",
         "volume_diario": [
             {"data": d.isoformat(), "votos": round(v), "fator": round(fator[d], 2)}
             for d, v in sorted(vol.items())
         ][-dias_curva:],
+        "diagnostico_coleta": diagnostico_coleta(cfg, novos_do_dia, meta, ep_por_serie),
     }
     return titulos, diagnostico(candidatos_diag), extra
 
@@ -347,13 +399,35 @@ def diagnostico(candidatos):
     return {"grade": grade, "faixas": faixas}
 
 
+def diagnostico_coleta(cfg, novos_do_dia, meta, ep_por_serie):
+    """
+    Para cada limite de votos por dia: quantos itens entrariam na lista de coleta da
+    divisão de notas e quantas páginas isso daria (filmes + episódios que ganharam votos).
+    """
+    resultado = []
+    for limite in cfg["coleta_de_notas"]["limites_votos_dia"]:
+        itens = [t for t, n in novos_do_dia.items() if n >= limite and t in meta]
+        series = [t for t in itens if meta[t]["tipo"] in TIPOS_SERIE]
+        eps = [x for s in series for x in ep_por_serie.get(s, [])]
+        resultado.append({
+            "limite": limite,
+            "itens": len(itens),
+            "filmes": len(itens) - len(series),
+            "series": len(series),
+            "episodios_com_1_ou_mais": sum(1 for x in eps if x >= 1),
+            "episodios_com_5_ou_mais": sum(1 for x in eps if x >= 5),
+            "episodios_com_20_ou_mais": sum(1 for x in eps if x >= 20),
+        })
+    return resultado
+
+
 # ---------------------------------------------------------------- principal
 
 def main():
     cfg = carregar_config()
     tipos = set(cfg["tipos"])
     piso = cfg["guardar_a_partir_de_votos"]
-    somar_ep = cfg.get("somar_votos_dos_episodios", True) and bool(tipos & TIPOS_SERIE)
+    tem_series = bool(tipos & TIPOS_SERIE)
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -363,64 +437,65 @@ def main():
                 else dt.datetime.now(dt.timezone.utc).date())
         log(f"  arquivo do IMDb de {hoje}")
 
-        votos, notas = {}, {}
-        for tconst, nota, n in ler_tsv_gz(tmp / "ratings.tsv.gz"):
+        votos = {}
+        for tconst, _nota, n in ler_tsv_gz(tmp / "ratings.tsv.gz"):
             votos[tconst] = int(n)
-            notas[tconst] = nota
         log(f"  {len(votos):,} títulos com nota")
 
         log("Baixando nomes e tipos dos títulos...")
         baixar("title.basics.tsv.gz", tmp / "basics.tsv.gz")
         meta = {}
         for campos in ler_tsv_gz(tmp / "basics.tsv.gz"):
-            tconst = campos[0]
-            if campos[1] in tipos and tconst in votos:
+            tconst, tipo = campos[0], campos[1]
+            if tipo in tipos and (tconst in votos or tipo in TIPOS_SERIE):
                 ano, fim = campos[5], campos[6]
                 meta[tconst] = {
-                    "tipo": campos[1], "titulo": campos[2], "original": campos[3],
+                    "tipo": tipo, "titulo": campos[2],
                     "ano": int(ano) if ano.isdigit() else None,
                     "ano_fim": int(fim) if fim.isdigit() else None,
-                    "generos": [] if campos[8] == "\\N" else campos[8].split(","),
                 }
 
-        soma_ep, n_episodios = {}, {}
-        if somar_ep:
+        episodios = []
+        if tem_series:
             log("Baixando a lista de episódios...")
             baixar("title.episode.tsv.gz", tmp / "episode.tsv.gz")
-            for campos in ler_tsv_gz(tmp / "episode.tsv.gz"):
-                ep, serie = campos[0], campos[1]
+            for ep, serie, temporada, numero in ler_tsv_gz(tmp / "episode.tsv.gz"):
                 if ep in votos and serie in meta and meta[serie]["tipo"] in TIPOS_SERIE:
-                    soma_ep[serie] = soma_ep.get(serie, 0) + votos[ep]
-                    n_episodios[serie] = n_episodios.get(serie, 0) + 1
-            log(f"  {sum(n_episodios.values()):,} episódios somados em {len(soma_ep):,} séries")
+                    episodios.append((ep, serie, "" if temporada == "\\N" else temporada,
+                                      "" if numero == "\\N" else numero, votos[ep]))
+
+    soma_ep = defaultdict(int)
+    for _ep, serie, _t, _n, v in episodios:
+        soma_ep[serie] += v
 
     foto = {}
-    for t in meta:
-        if votos[t] + soma_ep.get(t, 0) >= piso:
-            foto[t] = (votos[t], soma_ep.get(t, 0))
+    for t, m in meta.items():
+        proprio = votos.get(t, 0)
+        tamanho = soma_ep[t] if m["tipo"] in TIPOS_SERIE and soma_ep.get(t) else proprio
+        if tamanho >= piso:
+            foto[t] = (proprio, soma_ep.get(t, 0))
     meta = {t: meta[t] for t in foto}
-    notas = {t: float(notas[t]) for t in foto}
     log(f"  {len(foto):,} filmes/séries entram no histórico ({piso}+ votos)")
 
     salvar_dia(hoje, foto)
-    apagar_antigos(hoje, cfg["dias_guardados"])
+    apagar_antigos(PASTA_DIAS, hoje, cfg["dias_guardados"])
 
-    precisa = max(cfg["dias_na_curva"],
-                  cfg["aceleracao"]["dias_recentes"] + cfg["aceleracao"]["dias_base_max"],
-                  cfg["classificacao"]["dias_minimos"]) + 1
-    fotos = carregar_dias(hoje, precisa)
-    dias_hist = len(list(PASTA_DIAS.glob("*.tsv.gz")))
-    log(f"Fotos guardadas: {dias_hist} (de {fotos[0][0]} a {hoje})")
+    episodios = [e for e in episodios if e[1] in foto]
+    log(f"Guardando {len(episodios):,} episódios...")
+    ep_por_serie = salvar_episodios(hoje, episodios, cfg)
+
+    fotos = carregar_dias(hoje, max(cfg["dias_na_curva"], cfg["classificacao"]["dias_minimos"]) + 1)
+    log(f"Fotos guardadas: {len(list(PASTA_DIAS.glob('*.tsv.gz')))} (de {fotos[0][0]} a {hoje})")
 
     if len(fotos) >= 2:
-        titulos, diag, extra = calcular(cfg, fotos, meta, notas, n_episodios)
+        titulos, diag, extra = calcular(cfg, fotos, meta, ep_por_serie)
     else:
-        titulos, diag, extra = [], None, {
-            "ordem_padrao": "cresc_pct", "aceleracao_disponivel": False,
-            "dias_para_aceleracao": cfg["aceleracao"]["dias_recentes"] + cfg["aceleracao"]["dias_base_min"],
-            "volume_diario": [],
-        }
-    log(f"Títulos que passaram no filtro: {len(titulos):,} (ordem: {extra['ordem_padrao']})")
+        titulos, diag, extra = [], None, {"ordem_padrao": "acima", "volume_diario": [], "diagnostico_coleta": []}
+    log(f"Títulos que passaram no filtro: {len(titulos):,}")
+    for linha in extra["diagnostico_coleta"]:
+        log(f"  coleta com {linha['limite']}+ votos/dia: {linha['itens']} itens "
+            f"({linha['filmes']} filmes, {linha['series']} séries, "
+            f"{linha['episodios_com_1_ou_mais']} episódios com votos novos)")
 
     dados = {
         "gerado_em": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
