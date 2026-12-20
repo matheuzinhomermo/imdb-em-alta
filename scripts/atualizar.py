@@ -8,8 +8,8 @@ IMDb em alta — atualização diária.
 3. Guarda também os votos de cada episódio (pasta historico/episodios), para saber
    quais episódios ganharam votos e precisam ter a divisão de notas coletada.
 4. Compara com os dias anteriores e calcula:
-   - "acima do esperado": votos novos de hoje contra os de títulos do mesmo tipo,
-     tamanho e idade;
+   - "acelerando": votos novos de hoje contra o normal esperado para o título, que
+     mistura títulos parecidos (mesmo tipo, tamanho e idade) e o próprio histórico;
    - tendência da curva (exponencial, acelerando, linear, esfriando), descontando o
      volume geral do IMDb em cada dia (fim de semana, feriado).
 5. Gera site/dados.json, que a página site/index.html mostra.
@@ -367,28 +367,32 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
         ritmo = espalhar(pontos)
         ritmo_n = {d: r / fator[d] if fator.get(d) else r for d, r in ritmo.items()}
 
-        # ---- acima do esperado. Duas comparações, e vale a menor:
-        #  1) contra títulos parecidos (mesmo tipo, tamanho e idade) no mesmo dia;
-        #  2) contra o normal do próprio título nos dias anteriores (até 7), descontado
-        #     o movimento geral do IMDb. Assim um clássico que sempre ganha muitos votos
-        #     não fica no topo todo dia; só sobe se estiver acima dos dois.
-        # Estimativa conservadora: desconta 3 vezes a raiz dos votos de hoje, que é o
-        # quanto esse número costuma variar por acaso.
+        # ---- Acelerando: votos de hoje ÷ normal esperado para o título.
+        # O normal esperado mistura duas referências, com peso pela idade do título:
+        #  - o normal de títulos parecidos (mesmo tipo, tamanho e idade) no mesmo dia;
+        #  - o normal do próprio título nos dias anteriores (até 7), ajustado ao
+        #    movimento geral do IMDb de hoje.
+        # Lançamento do ano usa só os parecidos (o "histórico" dele é o próprio
+        # lançamento); com 3 anos ou mais, usa só o próprio normal (um clássico só sobe
+        # se sair do padrão dele); no meio, mistura aos poucos.
+        # Os votos de hoje entram com desconto de 3 vezes a raiz, que é o quanto esse
+        # número costuma variar por acaso: poucos votos não ganham peso exagerado.
         n = max(novos_hoje, 0)
         conservador = max(0.0, n - 3 * math.sqrt(n))
-        acima = acima_pares = acima_proprio = esp = normal_proprio = None
-        if tconst in esperado:
-            esp = max(esperado[tconst], 2.0)
-            acima_pares = conservador / esp
+        esp_pares = esperado.get(tconst)
         anteriores = [ritmo_n[hoje - dt.timedelta(days=i)] for i in range(1, 8)
                       if (hoje - dt.timedelta(days=i)) in ritmo_n]
-        if len(anteriores) >= 3:
-            normal_proprio = sum(anteriores) / len(anteriores)
-            acima_proprio = conservador / (fator.get(hoje) or 1.0) / max(normal_proprio, 2.0)
-        if acima_pares is not None and acima_proprio is not None:
-            acima = min(acima_pares, acima_proprio)
-        else:
-            acima = acima_pares
+        normal_proprio = sum(anteriores) / len(anteriores) if len(anteriores) >= 3 else None
+        idade = hoje.year - meta[tconst]["ano"] if meta[tconst]["ano"] else 99
+        peso = min(1.0, max(0.0, idade / 3)) if normal_proprio is not None else 0.0
+        if esp_pares is None and normal_proprio is not None:
+            peso = 1.0
+        esp = None
+        if esp_pares is not None or normal_proprio is not None:
+            proprio_hoje = max((normal_proprio or 0) * (fator.get(hoje) or 1.0), 2.0)
+            pares = max(esp_pares or 0, 2.0)
+            esp = math.exp((1 - peso) * math.log(pares) + peso * math.log(proprio_hoje))
+        acima = conservador / esp if esp else None
         curva = []
         for i in range(dias_curva - 1, -1, -1):
             d = hoje - dt.timedelta(days=i)
@@ -424,10 +428,10 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
             "cresc_pct": round(cresc, 3),
             "dias_janela": dias_janela,
             "acima": round(acima, 2) if acima is not None else None,
-            "acima_pares": round(acima_pares, 2) if acima_pares is not None else None,
-            "acima_proprio": round(acima_proprio, 2) if acima_proprio is not None else None,
             "esperado_hoje": round(esp, 1) if esp is not None else None,
-            "normal_proprio": round(normal_proprio, 1) if normal_proprio is not None else None,
+            "esperado_pares": round(esp_pares, 1) if esp_pares is not None else None,
+            "normal_proprio": round(normal_proprio * (fator.get(hoje) or 1.0), 1) if normal_proprio is not None else None,
+            "peso_proprio": round(peso, 2),
             "classe": classe,
             "taxa_diaria": round(taxa, 3) if taxa is not None else None,
             "regularidade": round(regular, 2) if regular is not None else None,
@@ -491,6 +495,20 @@ def diagnostico_coleta(cfg, novos_do_dia, meta, ep_por_serie):
             "episodios_com_20_ou_mais": sum(1 for x in eps if x >= 20),
         })
     return resultado
+
+
+def primeiros_de_cada_ordem(titulos, quantos):
+    """
+    A página deixa ordenar por várias colunas. Para cada uma, manda os 'quantos'
+    primeiros; assim um título forte em votos da semana aparece mesmo que não esteja
+    entre os primeiros da ordem padrão.
+    """
+    escolhidos = {}
+    for chave in ("acima", "cresc_pct", "cresc_hoje_pct", "novos_semana", "novos_hoje", "votos"):
+        ordem = sorted(titulos, key=lambda t: (t[chave] is not None, t[chave] or 0), reverse=True)
+        for t in ordem[:quantos]:
+            escolhidos[t["id"]] = t
+    return sorted(escolhidos.values(), key=lambda t: t["posicao"])
 
 
 # ---------------------------------------------------------------- principal
@@ -588,7 +606,7 @@ def main():
         },
         **extra,
         "total_no_filtro": len(titulos),
-        "titulos": titulos[: cfg["max_titulos_na_pagina"]],
+        "titulos": primeiros_de_cada_ordem(titulos, cfg["max_titulos_na_pagina"]),
         "diagnostico": diag,
     }
     PASTA_SITE.mkdir(parents=True, exist_ok=True)
