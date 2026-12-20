@@ -8,8 +8,8 @@ IMDb em alta — atualização diária.
 3. Guarda também os votos de cada episódio (pasta historico/episodios), para saber
    quais episódios ganharam votos e precisam ter a divisão de notas coletada.
 4. Compara com os dias anteriores e calcula:
-   - "acelerando": votos novos de hoje contra o normal esperado para o título, que
-     mistura títulos parecidos (mesmo tipo, tamanho e idade) e o próprio histórico;
+   - "em alta": votos novos de hoje contra o normal de títulos parecidos (mesmo tipo,
+     tamanho e idade) nos últimos 30 dias;
    - tendência da curva (exponencial, acelerando, linear, esfriando), descontando o
      volume geral do IMDb em cada dia (fim de semana, feriado).
 5. Gera site/dados.json, que a página site/index.html mostra.
@@ -249,47 +249,109 @@ def media_aparada(valores, cortar=0.05):
     return sum(fica) / len(fica)
 
 
-def esperado_por_grupo(fotos, meta, cfg):
+def niveis_do_grupo(tipo, idade, log_tam):
+    """Do grupo mais parecido ao mais largo, para quando faltar título parecido."""
+    q = math.floor(log_tam * 4)  # quarto de potência de 10
+    return (
+        (tipo, idade, "q", q),
+        (tipo, idade, "m", math.floor(log_tam * 2)),  # meia potência de 10
+        (tipo, idade, "p", math.floor(log_tam)),      # potência de 10
+        (tipo, idade),
+        (tipo, "q", q),
+        ("q", q),
+    )
+
+
+def esperado_por_grupo(fotos, meta, cfg, fator):
     """
-    Para cada título, quantos votos novos por dia títulos parecidos ganharam hoje.
-    'Parecido' = mesmo tipo (filme ou série), mesma faixa de idade e faixa de tamanho
-    parecida. Se o grupo tiver poucos títulos, a faixa de tamanho é alargada antes de
-    misturar idades, porque a idade é o que mais muda o ritmo de votos (lançamentos
-    ganham muito mais votos que títulos antigos do mesmo tamanho).
-    O 'normal' do grupo é a média do crescimento sem os 5% maiores e os 5% menores.
+    Para cada título, quantos votos novos por dia seriam normais hoje para títulos
+    parecidos: mesmo tipo (filme ou série), mesma faixa de idade e tamanho parecido.
+
+    A referência junta todos os dias guardados dos últimos 'dias_de_comparacao' dias,
+    não só o dia de hoje: cada dia de cada título vira um exemplo de "título deste
+    tamanho e idade ganhou tanto por cento de votos". Assim, títulos raros (um
+    lançamento gigante) têm mais exemplos para comparar, e o grupo cresce com o tempo.
+    Cada exemplo é descontado do movimento geral do IMDb naquele dia (fim de semana,
+    feriado), e o resultado é ajustado ao movimento de hoje.
+    O próprio título não entra no grupo dele.
+    Se o grupo tiver poucos títulos, a faixa de tamanho é alargada antes de misturar
+    idades, porque a idade é o que mais muda o ritmo de votos.
+    O 'normal' do grupo é a média sem os 5% maiores e os 5% menores exemplos.
     """
-    (d0, f0), (d1, f1) = fotos[-2], fotos[-1]
-    dias = (d1 - d0).days
-    minimo = cfg["acima_do_esperado"]["min_titulos_no_grupo"]
-    taxas = defaultdict(list)
-    chaves = {}
-    for t, v in f1.items():
-        v0 = f0.get(t)
-        if t not in meta or not v0 or v0 <= 0:
+    cfg_a = cfg["acima_do_esperado"]
+    minimo = cfg_a["min_titulos_no_grupo"]
+    hoje, f_hoje = fotos[-1]
+    limite = hoje - dt.timedelta(days=cfg_a.get("dias_de_comparacao", 30))
+
+    # exemplos guardados só no grupo mais fino; os grupos largos juntam os finos
+    finos = defaultdict(lambda: ([], []))  # chave: (taxas, títulos)
+    dias_usados = 0
+    for (d0, f0), (d1, f1) in zip(fotos, fotos[1:]):
+        if d1 <= limite:
             continue
-        m = meta[t]
-        tipo = "serie" if m["tipo"] in TIPOS_SERIE else "filme"
-        idade = faixa_idade(m["ano"], d1.year)
-        log_tam = math.log10(v0)
-        niveis = (
-            (tipo, idade, "q", math.floor(log_tam * 4)),  # quarto de potência de 10
-            (tipo, idade, "m", math.floor(log_tam * 2)),  # meia potência de 10
-            (tipo, idade, "p", math.floor(log_tam)),      # potência de 10
-            (tipo, idade),
-            (tipo, "q", math.floor(log_tam * 4)),
-            ("q", math.floor(log_tam * 4)),
-        )
-        chaves[t] = (niveis, v0)
-        taxa = (v - v0) / dias / v0
-        for chave in niveis:
-            taxas[chave].append(taxa)
-    normais = {k: media_aparada(v) for k, v in taxas.items() if len(v) >= minimo}
+        dias = (d1 - d0).days
+        fs = [fator.get(d0 + dt.timedelta(days=k)) or 1.0 for k in range(1, dias + 1)]
+        f_medio = sum(fs) / len(fs)
+        dias_usados += 1
+        for t, v in f1.items():
+            v0 = f0.get(t)
+            m = meta.get(t)
+            if m is None or not v0 or v0 <= 0:
+                continue
+            tipo = "serie" if m["tipo"] in TIPOS_SERIE else "filme"
+            chave = (tipo, faixa_idade(m["ano"], d1.year), math.floor(math.log10(v0) * 4))
+            taxas, titulos = finos[chave]
+            taxas.append((v - v0) / dias / v0 / f_medio)
+            titulos.append(t)
+
+    def membros(nivel):
+        """Chaves finas que fazem parte de um grupo de qualquer nível."""
+        if nivel[0] == "q":
+            return [k for k in finos if k[2] == nivel[1]]
+        if len(nivel) == 3:  # (tipo, "q", q): todas as idades
+            return [k for k in finos if k[0] == nivel[0] and k[2] == nivel[2]]
+        if len(nivel) == 2:  # (tipo, idade): todos os tamanhos
+            return [k for k in finos if k[:2] == nivel]
+        tipo, idade, escala, n = nivel
+        div = {"q": 1, "m": 2, "p": 4}[escala]
+        return [k for k in finos if k[:2] == (tipo, idade) and k[2] // div == n]
+
+    grupos = {}
+
+    def grupo(nivel):
+        if nivel not in grupos:
+            taxas, titulos = [], []
+            for k in membros(nivel):
+                taxas += finos[k][0]
+                titulos += finos[k][1]
+            contagem = defaultdict(int)
+            for t in titulos:
+                contagem[t] += 1
+            normal = media_aparada(taxas) if len(contagem) >= minimo else None
+            grupos[nivel] = (normal, taxas, titulos, contagem)
+        return grupos[nivel]
+
+    fator_hoje = fator.get(hoje) or 1.0
     esperado = {}
-    for t, (niveis, v0) in chaves.items():
-        normal = next((normais[k] for k in niveis if k in normais), None)
-        if normal is not None:
-            esperado[t] = max(normal * v0, 1.0)
-    return esperado
+    for t in f_hoje:
+        m = meta.get(t)
+        v0 = fotos[-2][1].get(t) if len(fotos) >= 2 else None
+        if m is None or not v0 or v0 <= 0:
+            continue
+        tipo = "serie" if m["tipo"] in TIPOS_SERIE else "filme"
+        for nivel in niveis_do_grupo(tipo, faixa_idade(m["ano"], hoje.year), math.log10(v0)):
+            normal, taxas, titulos, contagem = grupo(nivel)
+            if normal is None:
+                continue
+            proprios = contagem.get(t, 0)
+            if proprios:
+                if len(contagem) - 1 < minimo:
+                    continue  # sem ele, o grupo fica pequeno demais
+                if proprios / len(taxas) >= 0.02:  # pesa no grupo: refaz sem ele
+                    normal = media_aparada([x for x, u in zip(taxas, titulos) if u != t])
+            esperado[t] = max(normal * v0 * fator_hoje, 1.0)
+            break
+    return esperado, dias_usados
 
 
 # ---------------------------------------------------------------- notas (divisão de 1 a 10)
@@ -336,7 +398,7 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
     vol = volume_diario(fotos)
     vol_ref = statistics.median(vol.values()) if vol else 0
     fator = {d: (v / vol_ref if vol_ref else 1.0) for d, v in vol.items()}
-    esperado = esperado_por_grupo(fotos, meta, cfg)
+    esperado, dias_comparacao = esperado_por_grupo(fotos, meta, cfg, fator)
 
     titulos, candidatos_diag, novos_do_dia = [], [], {}
     for tconst, v_hoje in votos_hoje.items():
@@ -367,32 +429,15 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
         ritmo = espalhar(pontos)
         ritmo_n = {d: r / fator[d] if fator.get(d) else r for d, r in ritmo.items()}
 
-        # ---- Acelerando: votos de hoje ÷ normal esperado para o título.
-        # O normal esperado mistura duas referências, com peso pela idade do título:
-        #  - o normal de títulos parecidos (mesmo tipo, tamanho e idade) no mesmo dia;
-        #  - o normal do próprio título nos dias anteriores (até 7), ajustado ao
-        #    movimento geral do IMDb de hoje.
-        # Lançamento do ano usa só os parecidos (o "histórico" dele é o próprio
-        # lançamento); com 3 anos ou mais, usa só o próprio normal (um clássico só sobe
-        # se sair do padrão dele); no meio, mistura aos poucos.
+        # ---- Em alta: votos de hoje ÷ normal de títulos parecidos (mesmo tipo,
+        # tamanho e idade) nos últimos dias, ajustado ao movimento do IMDb de hoje.
         # Os votos de hoje entram com desconto de 3 vezes a raiz, que é o quanto esse
         # número costuma variar por acaso: poucos votos não ganham peso exagerado.
+        # O normal tem piso de 2 votos por dia, pelo mesmo motivo.
         n = max(novos_hoje, 0)
         conservador = max(0.0, n - 3 * math.sqrt(n))
-        esp_pares = esperado.get(tconst)
-        anteriores = [ritmo_n[hoje - dt.timedelta(days=i)] for i in range(1, 8)
-                      if (hoje - dt.timedelta(days=i)) in ritmo_n]
-        normal_proprio = sum(anteriores) / len(anteriores) if len(anteriores) >= 3 else None
-        idade = hoje.year - meta[tconst]["ano"] if meta[tconst]["ano"] else 99
-        peso = min(1.0, max(0.0, idade / 3)) if normal_proprio is not None else 0.0
-        if esp_pares is None and normal_proprio is not None:
-            peso = 1.0
-        esp = None
-        if esp_pares is not None or normal_proprio is not None:
-            proprio_hoje = max((normal_proprio or 0) * (fator.get(hoje) or 1.0), 2.0)
-            pares = max(esp_pares or 0, 2.0)
-            esp = math.exp((1 - peso) * math.log(pares) + peso * math.log(proprio_hoje))
-        acima = conservador / esp if esp else None
+        esp = esperado.get(tconst)
+        acima = conservador / max(esp, 2.0) if esp is not None else None
         curva = []
         for i in range(dias_curva - 1, -1, -1):
             d = hoje - dt.timedelta(days=i)
@@ -429,9 +474,6 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
             "dias_janela": dias_janela,
             "acima": round(acima, 2) if acima is not None else None,
             "esperado_hoje": round(esp, 1) if esp is not None else None,
-            "esperado_pares": round(esp_pares, 1) if esp_pares is not None else None,
-            "normal_proprio": round(normal_proprio * (fator.get(hoje) or 1.0), 1) if normal_proprio is not None else None,
-            "peso_proprio": round(peso, 2),
             "classe": classe,
             "taxa_diaria": round(taxa, 3) if taxa is not None else None,
             "regularidade": round(regular, 2) if regular is not None else None,
@@ -447,6 +489,7 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
 
     extra = {
         "ordem_padrao": "acima",
+        "dias_de_comparacao": dias_comparacao,
         "volume_diario": [
             {"data": d.isoformat(), "votos": round(v), "fator": round(fator[d], 2)}
             for d, v in sorted(vol.items())
