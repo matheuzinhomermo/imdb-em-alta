@@ -431,11 +431,20 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
 
         # ---- Em alta: votos de hoje ÷ normal de títulos parecidos (mesmo tipo,
         # tamanho e idade) nos últimos dias, ajustado ao movimento do IMDb de hoje.
-        # Os votos de hoje entram com desconto de 3 vezes a raiz, que é o quanto esse
-        # número costuma variar por acaso: poucos votos não ganham peso exagerado.
+        # Os votos de hoje entram com um desconto pelo acaso, que depende de quantas
+        # pessoas votaram: com P pessoas, o número varia uns 3 x raiz de P para mais ou
+        # para menos. Num filme, cada voto é uma pessoa. Numa série, uma pessoa pode dar
+        # nota em dezenas de episódios de uma vez, mas só uma vez em cada episódio; então
+        # o mínimo de pessoas é o número de votos novos do episódio que mais ganhou.
+        # Ex.: +147 votos com +1 em 147 episódios = talvez 1 pessoa, quase sem peso;
+        # +3.000 votos com +300 no episódio mais votado = pelo menos 300 pessoas.
         # O normal tem piso de 2 votos por dia, pelo mesmo motivo.
         n = max(novos_hoje, 0)
-        conservador = max(0.0, n - 3 * math.sqrt(n))
+        max_ep = None
+        if meta[tconst]["tipo"] in TIPOS_SERIE and ep_por_serie.get(tconst):
+            max_ep = max(0, max(ep_por_serie[tconst])) / (hoje - d_ant).days
+        pessoas = n if max_ep is None else min(n, max_ep)
+        conservador = n * max(0.0, 1 - 3 / math.sqrt(pessoas)) if pessoas > 0 else 0.0
         esp = esperado.get(tconst)
         acima = conservador / max(esp, 2.0) if esp is not None else None
         curva = []
@@ -474,6 +483,7 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
             "dias_janela": dias_janela,
             "acima": round(acima, 2) if acima is not None else None,
             "esperado_hoje": round(esp, 1) if esp is not None else None,
+            "max_episodio": round(max_ep) if max_ep is not None else None,
             "classe": classe,
             "taxa_diaria": round(taxa, 3) if taxa is not None else None,
             "regularidade": round(regular, 2) if regular is not None else None,
@@ -484,8 +494,11 @@ def calcular(cfg, fotos, meta, ep_por_serie, notas, eps_da_serie):
         })
 
     titulos.sort(key=lambda t: (t["acima"] is not None, t["acima"] or 0, t["cresc_pct"]), reverse=True)
-    for i, t in enumerate(titulos, 1):
-        t["posicao"] = i
+    # filmes e séries têm rankings separados, cada um com a própria numeração
+    contador = defaultdict(int)
+    for t in titulos:
+        contador[t["serie"]] += 1
+        t["posicao"] = contador[t["serie"]]
 
     extra = {
         "ordem_padrao": "acima",
@@ -542,16 +555,18 @@ def diagnostico_coleta(cfg, novos_do_dia, meta, ep_por_serie):
 
 def primeiros_de_cada_ordem(titulos, quantos):
     """
-    A página deixa ordenar por várias colunas. Para cada uma, manda os 'quantos'
-    primeiros; assim um título forte em votos da semana aparece mesmo que não esteja
-    entre os primeiros da ordem padrão.
+    A página deixa ordenar por várias colunas. Para cada uma, e separadamente para
+    filmes e séries, manda os 'quantos' primeiros; assim um título forte em votos da
+    semana aparece mesmo que não esteja entre os primeiros da ordem padrão.
     """
     escolhidos = {}
-    for chave in ("acima", "cresc_pct", "cresc_hoje_pct", "novos_semana", "novos_hoje", "votos"):
-        ordem = sorted(titulos, key=lambda t: (t[chave] is not None, t[chave] or 0), reverse=True)
-        for t in ordem[:quantos]:
-            escolhidos[t["id"]] = t
-    return sorted(escolhidos.values(), key=lambda t: t["posicao"])
+    for serie in (False, True):
+        do_tipo = [t for t in titulos if t["serie"] == serie]
+        for chave in ("acima", "cresc_pct", "cresc_hoje_pct", "novos_semana", "novos_hoje", "votos"):
+            ordem = sorted(do_tipo, key=lambda t: (t[chave] is not None, t[chave] or 0), reverse=True)
+            for t in ordem[:quantos]:
+                escolhidos[t["id"]] = t
+    return sorted(escolhidos.values(), key=lambda t: (t["serie"], t["posicao"]))
 
 
 # ---------------------------------------------------------------- principal
@@ -649,6 +664,8 @@ def main():
         },
         **extra,
         "total_no_filtro": len(titulos),
+        "total_por_tipo": {"filme": sum(1 for t in titulos if not t["serie"]),
+                           "serie": sum(1 for t in titulos if t["serie"])},
         "titulos": primeiros_de_cada_ordem(titulos, cfg["max_titulos_na_pagina"]),
         "diagnostico": diag,
     }
