@@ -40,6 +40,7 @@ PASTA_DIAS = PASTA_HIST / "dias"
 PASTA_EP = PASTA_HIST / "episodios"
 PASTA_SERIES = PASTA_HIST / "series"
 PASTA_SITE = Path(os.environ.get("PASTA_SITE", RAIZ / "site"))
+PASTA_NOTAS = Path(os.environ.get("PASTA_NOTAS", RAIZ / "notas_coletadas"))  # ramo "notas", do coletor no PC
 URL_BASE = os.environ.get("IMDB_URL_BASE", "https://datasets.imdbws.com").rstrip("/")
 
 NOMES_TIPO = {
@@ -522,21 +523,33 @@ def esperado_por_grupo(exemplos, meta, cfg, fator, primeira_vez, com_episodios):
 
 def carregar_notas():
     """
-    Lê as coletas da divisão de notas (pasta notas, um arquivo JSON por coleta) e
-    devolve {tconst: [votos com nota 1, ..., votos com nota 10]}, sempre da coleta mais recente.
+    Lê as coletas da divisão de notas e devolve ({tconst: [votos com nota 1, ..., 10]},
+    hora da coleta mais recente). Fontes, da mais antiga à mais nova:
+    - pasta notas (JSON, coletas feitas à mão no começo do projeto);
+    - ramo "notas" do GitHub (coletor no PC): um arquivo por dia só com o que mudou.
+    Fica sempre a divisão mais recente de cada título.
     """
-    notas = {}
+    notas, ultima = {}, None
     for arq in sorted((RAIZ / "notas").glob("*.json")):
         with open(arq, encoding="utf-8") as f:
             notas.update(json.load(f)["histogramas"])
-    return notas
+    for arq in sorted((PASTA_NOTAS / "notas").glob("*.tsv.gz")):
+        linhas = ler_tsv_gz(arq, pular_cabecalho=False)
+        coletado_em = next(linhas)[0].split("=", 1)[1]
+        next(linhas)  # lista=
+        next(linhas)  # nomes das colunas
+        for c in linhas:
+            notas[c[0]] = [int(x) for x in c[1:11]]
+        ultima = coletado_em
+    return notas, ultima
 
 
-def aprovacao(tconst, m, notas, eps_da_serie):
+def aprovacao(tconst, m, notas, eps_da_serie, eps_com_votos=None):
     """
     Filme: votos de 6 a 10 e de 1 a 5 (a página calcula a porcentagem).
     Série: média dos episódios de cada temporada e, depois, média das temporadas,
-    em % de votos de 6 a 10. None se ainda não houver divisão coletada.
+    em % de votos de 6 a 10. Só aparece quando pelo menos 95% dos episódios com votos
+    já tiverem a divisão coletada. None se ainda não houver.
     """
     if m["tipo"] not in TIPOS_SERIE:
         h = notas.get(tconst)
@@ -548,11 +561,13 @@ def aprovacao(tconst, m, notas, eps_da_serie):
             por_temporada[temporada].append(sum(h[5:]) / sum(h))
     if not por_temporada:
         return None
+    if eps_com_votos and sum(len(v) for v in por_temporada.values()) < 0.95 * eps_com_votos.get(tconst, 0):
+        return None
     medias = [sum(v) / len(v) for v in por_temporada.values()]
     return {"pct_pos": round(sum(medias) / len(medias) * 100, 6)}
 
 
-def calcular(cfg, fotos, series, meta, ep_por_serie, notas, eps_da_serie, primeira_vez):
+def calcular(cfg, fotos, series, meta, ep_por_serie, notas, eps_da_serie, primeira_vez, eps_com_votos=None):
     hoje = fotos[-1][0]
     cfg_c = cfg["classificacao"]
     cfg_s = cfg.get("series", {})
@@ -659,7 +674,7 @@ def calcular(cfg, fotos, series, meta, ep_por_serie, notas, eps_da_serie, primei
             "regularidade": round(regular, 2) if regular is not None else None,
             "salto": salto,
             "estreia": bool(m["ano"] and m["ano"] >= ano_estreia),
-            "aprovacao": aprovacao(tconst, m, notas, eps_da_serie),
+            "aprovacao": aprovacao(tconst, m, notas, eps_da_serie, eps_com_votos),
             "curva": curva,
         })
 
@@ -732,13 +747,14 @@ def diagnostico_coleta(novos_do_dia, meta, ep_por_serie):
     return resultado
 
 
-def atualizar_lista_coleta(hoje, novos_do_dia, meta, quantos=200, mostrar=100):
+def atualizar_lista_coleta(hoje, novos_do_dia, meta, eps_por_serie, quantos=200, mostrar=100):
     """
     Lista da contagem especial (divisão de notas de 1 a 10, coletada no seu PC):
     os 'quantos' filmes e as 'quantos' séries com mais votos no dia (séries pelo
     episódio que mais ganhou) são coletados todo dia; os 'mostrar' primeiros aparecem.
     Quem já entrou alguma vez e saiu passa para a coleta mensal.
-    Guarda em historico/lista_coleta.tsv.gz e gera site/coleta.json.
+    Guarda em historico/lista_coleta.tsv.gz e gera site/coleta.json, com os episódios
+    de cada série (o coletor pega a divisão de notas de todos eles).
     """
     arq = PASTA_HIST / "lista_coleta.tsv.gz"
     lista = {}
@@ -764,6 +780,8 @@ def atualizar_lista_coleta(hoje, novos_do_dia, meta, quantos=200, mostrar=100):
         "mostrar": {k: v[:mostrar] for k, v in diaria.items()},
         "mensal": sorted(t for t in lista if t not in no_top),
     }
+    series_listadas = set(diaria["serie"]) | {t for t in coleta["mensal"] if lista[t][0] == "serie"}
+    coleta["episodios"] = {s: eps_por_serie[s] for s in sorted(series_listadas) if eps_por_serie.get(s)}
     PASTA_SITE.mkdir(parents=True, exist_ok=True)
     with open(PASTA_SITE / "coleta.json", "w", encoding="utf-8") as f:
         json.dump(coleta, f, ensure_ascii=False, separators=(",", ":"))
@@ -858,15 +876,21 @@ def main():
     log(f"Resumos de séries por episódio: {len(series)} dia(s)")
 
     if len(fotos) >= 2:
-        notas = carregar_notas()
+        notas, notas_em = carregar_notas()
         eps_da_serie = defaultdict(list)
-        for ep, serie, temporada, _num, _v in episodios:
+        eps_por_serie = defaultdict(list)
+        eps_com_votos = defaultdict(int)
+        for ep, serie, temporada, _num, v in episodios:
+            eps_por_serie[serie].append(ep)
+            if v > 0:
+                eps_com_votos[serie] += 1
             if ep in notas:
                 eps_da_serie[serie].append((ep, temporada))
-        log(f"Divisões de notas coletadas: {len(notas):,}")
+        log(f"Divisões de notas coletadas: {len(notas):,} (última coleta: {notas_em})")
         titulos, diag, extra, novos_do_dia = calcular(cfg, fotos, series, meta, ep_por_serie, notas,
-                                                      eps_da_serie, primeira_vez)
-        coleta = atualizar_lista_coleta(hoje, novos_do_dia, meta)
+                                                      eps_da_serie, primeira_vez, eps_com_votos)
+        extra["notas_coletadas_em"] = notas_em
+        coleta = atualizar_lista_coleta(hoje, novos_do_dia, meta, eps_por_serie)
         log(f"Lista de coleta: {len(coleta['diaria']['filme'])} filmes e {len(coleta['diaria']['serie'])} "
             f"séries por dia, {len(coleta['mensal'])} na coleta mensal")
     else:
