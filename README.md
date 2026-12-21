@@ -55,6 +55,16 @@ A atualização roda sozinha todo dia às 8h23 e às 18h23 (horário de Brasíli
 - **Séries** são medidas pelo episódio: “Votos” é o total do episódio mais votado e “Hoje” são os votos novos do episódio que mais ganhou. Uma pessoa que dá nota em 150 episódios de uma vez conta 1, e não 150.
 - A **nota** (joinha azul ou rosa) aparece quando a divisão de notas de 1 a 10 do título já foi coletada.
 
+## Coletor de notas (no seu PC)
+
+A divisão de notas de 1 a 10 (o joinha azul ou rosa) é coletada no seu PC, porque o IMDb bloqueia os servidores do GitHub. Para instalar, abra o PowerShell e cole:
+
+```
+irm https://raw.githubusercontent.com/matheuzinhomermo/imdb-em-alta/main/coletor/instalar.ps1 | iex
+```
+
+Ele pede a chave do GitHub (que só pode gravar neste projeto), agenda a coleta para todo dia às 9h e ao entrar no Windows, e faz a primeira coleta na hora. Os números vão para o ramo `notas` do repositório. Tudo fica na pasta `imdb-coletor` dentro da sua pasta de usuário; o que aconteceu em cada coleta está em `coletor.log`.
+
 ## Mudar os filtros
 
 1. No repositório, clique em `config.json` e depois no lápis ✏️ (*Edit*).
