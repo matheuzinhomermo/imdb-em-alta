@@ -44,13 +44,15 @@ Troque `SEU-USUARIO` pelo seu nome de usuário do GitHub. No celular, abra o lin
 
 - **Dia 1:** guarda a primeira foto dos votos. Ainda não tem ranking.
 - **Dia 2:** primeiro ranking. Os números “por semana” são estimativas, marcados com `*`.
-- **Dia 8:** aparecem as tendências (exponencial, subindo, linear, esfriando).
+- **Dia 8:** aparecem as tendências (exponencial, acelerando, linear, esfriando).
 - **Curva:** vai se completando até chegar a 30 dias.
 
 A atualização roda sozinha todo dia às 8h23 e às 18h23 (horário de Brasília). Não depende do seu computador.
 
 - Filmes e séries têm **rankings separados**, em duas abas.
-- O ranking é ordenado por **Em alta**: votos novos do dia divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade), calculado com todos os dias do último mês e ajustado ao movimento do IMDb no dia.
+- O ranking é ordenado por **Em alta**: o que está grande e acima do normal ao mesmo tempo (média, meio a meio, entre os votos de hoje e o Disparando).
+- **Disparando**: votos novos do dia divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade), calculado com todos os dias do último mês e ajustado ao movimento do IMDb no dia. Mostra quem saiu do normal de repente, mesmo que seja pequeno.
+- **Séries** são medidas pelo episódio: “Votos” é o total do episódio mais votado e “Hoje” são os votos novos do episódio que mais ganhou. Uma pessoa que dá nota em 150 episódios de uma vez conta 1, e não 150.
 - A **nota** (joinha azul ou rosa) aparece quando a divisão de notas de 1 a 10 do título já foi coletada.
 
 ## Mudar os filtros
@@ -64,8 +66,10 @@ Na página, a seção **Sobre os filtros** mostra quantos títulos passariam com
 Outras opções do `config.json`:
 - `tipos`: quais tipos entram (`movie` = filme, `tvSeries` = série, `tvMiniSeries` = minissérie; dá para incluir `tvMovie`, `tvSpecial`).
 - `estreia_dias`: até quantos dias depois do ano de lançamento conta como estreia.
-- `classificacao`: os limites que separam exponencial, subindo, linear e esfriando. `classificar_a_partir_de_votos_dia` é o mínimo de votos por dia para classificar; abaixo disso aparece “pouco volume”.
-- `acima_do_esperado`: quantos títulos parecidos são necessários para a comparação do “Em alta” valer.
+- `classificacao`: os limites que separam exponencial, acelerando, linear e esfriando. `classificar_a_partir_de_votos_dia` é o mínimo de votos por dia para classificar; abaixo disso aparece “pouco volume”.
+- `series`: os mínimos para séries, que são menores porque séries são medidas pelo episódio.
+- `em_alta`: o peso dos votos de hoje no “Em alta” (0,5 = meio a meio com o Disparando).
+- `acima_do_esperado`: quantos títulos parecidos são necessários para a comparação do “Disparando” valer.
 - `coleta_de_notas`: limites testados no diagnóstico da lista de coleta da divisão de notas e quantos dias de votos por episódio ficam guardados.
 
 ## Se algo der errado
@@ -76,11 +80,12 @@ Outras opções do `config.json`:
 
 ## Como funciona (para curiosos)
 
-- `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos), `title.basics.tsv.gz` (nomes e tipos) e `title.episode.tsv.gz` (episódios de cada série), guarda a foto do dia e calcula tudo. Filmes são medidos pelos próprios votos; séries, pela soma dos votos dos episódios. No “Em alta” de uma série, o desconto pelo acaso usa como número de pessoas os votos novos do episódio que mais ganhou, porque uma pessoa pode votar em muitos episódios de uma vez.
+- `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos), `title.basics.tsv.gz` (nomes e tipos) e `title.episode.tsv.gz` (episódios de cada série), guarda a foto do dia e calcula tudo. Filmes são medidos pelos próprios votos; séries, pelo episódio (o mais votado e o que mais ganhou votos no dia, guardados em `historico/series`).
 - Os votos de cada episódio ficam em `historico/episodios` no branch `dados`: o estado completo de hoje e do dia anterior, mais um arquivo por dia (35 dias) só com os episódios que ganharam votos.
-- A tendência desconta o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando. O “Em alta” também desconta: cada dia do último mês usado na comparação é ajustado ao movimento daquele dia.
+- A tendência desconta o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando. O “Disparando” também desconta: cada dia do último mês usado na comparação é ajustado ao movimento daquele dia.
 - `.github/workflows/teste-imdb.yml` é um teste manual que tenta abrir uma página de notas do IMDb pelos servidores do GitHub.
-- A comparação do “Em alta” usa os últimos 30 dias. Para lançamentos que entraram no histórico depois que ele começou, compara primeiro com títulos da mesma semana de vida (`historico/primeira_vez.tsv.gz` guarda o dia em que cada título entrou). Grupos com poucos títulos, como lançamentos gigantes, guardam os exemplos de cada dia por até um ano em `historico/comparacao`, para a comparação deles ficar mais precisa com o tempo.
+- A comparação do “Disparando” usa os últimos 30 dias. Para lançamentos que entraram no histórico depois que ele começou, compara primeiro com títulos da mesma semana de vida (`historico/primeira_vez.tsv.gz` guarda o dia em que cada título entrou). Grupos com poucos títulos, como lançamentos gigantes, guardam os exemplos de cada dia por até um ano em `historico/comparacao`, para a comparação deles ficar mais precisa com o tempo.
+- `site/coleta.json` é a lista da contagem especial (divisão de notas de 1 a 10, coletada no seu PC): os 200 filmes e as 200 séries com mais votos no dia são coletados todo dia, os 100 primeiros aparecem, e quem já entrou e saiu passa para a coleta mensal (`historico/lista_coleta.tsv.gz`).
 - O histórico fica no branch `dados` do repositório, um arquivo por dia, por até 120 dias. Ele é regravado num único commit, para o repositório não crescer sem parar.
 - `site/index.html` é a página; ela lê `dados.json`, gerado a cada atualização.
 - `.github/workflows/atualizar.yml` é o agendamento diário.
