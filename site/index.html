@@ -93,7 +93,7 @@
   /* ---- lista: tabela no computador, cartões no celular ---- */
   .cab, .item {
     display: grid; align-items: center; gap: 12px;
-    grid-template-columns: 30px minmax(200px, 1fr) 84px 80px 84px 80px 86px 150px 112px;
+    grid-template-columns: 30px minmax(200px, 1fr) 90px 80px 80px 92px 150px 112px;
   }
   .cab {
     font-size: 12px; color: var(--text-2); padding: 6px 12px;
@@ -162,18 +162,17 @@
   @media (max-width: 900px) {
     .cab { display: none; }
     .item {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       grid-template-areas:
-        "titulo titulo titulo"
-        "acel   cresc  hoje"
-        "votos  media  ."
-        "curva  curva  curva";
+        "titulo titulo titulo titulo"
+        "alta   disp   hoje   votos"
+        "curva  curva  curva  curva";
       row-gap: 8px; column-gap: 8px; padding: 12px; align-items: start;
     }
     .pos { display: none; }
     .titulo { grid-area: titulo; }
     .c-votos { grid-area: votos; } .c-hoje { grid-area: hoje; }
-    .c-media { grid-area: media; } .c-cresc { grid-area: cresc; } .c-acel { grid-area: acel; }
+    .c-alta { grid-area: alta; } .c-acel { grid-area: disp; }
     .curva { grid-area: curva; }
     .c-classe { display: none; }
     .titulo .classe-celular { display: inline-flex; margin: 4px 0 0; }
@@ -203,17 +202,16 @@
   <div class="controles" role="search">
     <input type="search" id="busca" placeholder="Buscar título…" aria-label="Buscar título">
     <select id="ordem" aria-label="Ordenar por">
-      <option value="acima">Mais em alta</option>
-      <option value="cresc_pct">Maior crescimento na semana (%)</option>
+      <option value="em_alta">Mais em alta</option>
+      <option value="acima">Mais disparando</option>
       <option value="cresc_hoje_pct">Maior crescimento hoje (%)</option>
-      <option value="novos_semana">Mais votos novos na semana</option>
       <option value="novos_hoje">Mais votos novos hoje</option>
       <option value="votos">Mais votos no total</option>
     </select>
     <div class="chips" id="chips" aria-label="Tendência">
       <button class="chip" data-classe="" aria-pressed="true">Todas</button>
       <button class="chip" data-classe="exponencial" aria-pressed="false">Exponencial</button>
-      <button class="chip" data-classe="acelerando" aria-pressed="false">Subindo</button>
+      <button class="chip" data-classe="acelerando" aria-pressed="false">Acelerando</button>
       <button class="chip" data-classe="linear" aria-pressed="false">Linear</button>
       <button class="chip" data-classe="esfriando" aria-pressed="false">Esfriando</button>
       <button class="chip" data-classe="pouco_volume" aria-pressed="false">Pouco volume</button>
@@ -227,10 +225,9 @@
     <span>#</span>
     <span class="esq">Título</span>
     <button data-ordem="votos">Votos</button>
-    <button data-ordem="novos_hoje">Novos hoje</button>
-    <button data-ordem="novos_semana">Média/dia (7d)</button>
-    <button data-ordem="cresc_pct">Cresc. semana</button>
-    <button data-ordem="acima">Em alta</button>
+    <button data-ordem="novos_hoje">Hoje</button>
+    <button data-ordem="em_alta">Em alta</button>
+    <button data-ordem="acima">Disparando</button>
     <span class="esq">Votos novos por dia</span>
     <span class="esq">Tendência</span>
   </div>
@@ -239,18 +236,17 @@
   <details>
     <summary>Como ler esta página</summary>
     <ul>
-      <li><b>Votos novos hoje</b>: quantos votos o título ganhou desde a última atualização do IMDb.</li>
-      <li><b>Média/dia (7d)</b>: média de votos novos por dia nos últimos 7 dias.</li>
-      <li><b>Crescimento na semana</b>: votos ganhos em 7 dias em relação ao que o título tinha antes. É o que coloca uma série pequena que está estourando acima de uma grande que ganha o mesmo número de votos.</li>
-      <li><b>Em alta</b>: votos de hoje divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade). <b>×10</b> quer dizer dez vezes o normal. O normal vem de todos os dias guardados do último mês, não só de hoje, e é ajustado ao movimento do IMDb no dia (fins de semana e feriados têm mais votos para todo mundo). A conta desconta o quanto o número de votos do dia pode variar por acaso, então poucos votos não ganham peso exagerado. Títulos que são sempre muito vistos, como clássicos, também aparecem, porque ganham mais que os parecidos. É a ordem padrão do ranking. Passe o mouse sobre o número para ver de onde veio.</li>
+      <li><b>Votos</b>: total de votos do título. <b>Hoje</b>: quantos votos ele ganhou desde a última atualização do IMDb (embaixo, o quanto isso representa do total).</li>
+      <li><b>Em alta</b>: o que está grande e acima do normal ao mesmo tempo. Mistura, meio a meio, os votos de hoje com o Disparando. Um filme gigante no ritmo de sempre ou um título minúsculo que ganhou poucos votos não chegam ao topo; quem chega é quem está fazendo barulho de verdade. É a ordem padrão do ranking.</li>
+      <li><b>Disparando</b>: votos de hoje divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade). <b>×10</b> quer dizer dez vezes o normal. Mostra quem saiu do normal de repente, mesmo que seja pequeno. O normal vem de todos os dias guardados do último mês, é ajustado ao movimento do IMDb no dia (fins de semana e feriados têm mais votos para todo mundo), e a conta desconta o quanto o número de votos do dia pode variar por acaso. Passe o mouse sobre o número para ver de onde veio.</li>
       <li><b>Filmes e séries</b> têm rankings separados, cada um com a própria numeração.</li>
-      <li><b>Séries</b>: são medidas pelos votos dos episódios, não pelos da página da série. Uma pessoa pode dar nota em dezenas de episódios de uma vez, então o “Em alta” de uma série conta como pelo menos tantas pessoas quanto os votos novos do episódio que mais ganhou: +147 votos espalhados em 147 episódios, com +1 em cada, quase não pesam.</li>
+      <li><b>Séries</b>: são medidas pelo episódio. <b>Votos</b> é o total do episódio mais votado da série, e <b>Hoje</b> são os votos novos do episódio que mais ganhou no dia. Uma pessoa pode dar nota em dezenas de episódios de uma vez, mas só uma vez em cada um; medindo assim, ela conta 1, e não 150. Por isso os números das séries são bem menores que os dos filmes. Passe o mouse sobre “Hoje” para ver a soma de todos os episódios.</li>
       <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,-1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
       <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
       <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias. Ela desconta o movimento geral do IMDb em cada dia (fins de semana e feriados têm mais votos para todo mundo):
         <ul>
           <li><span class="badge b-exponencial">▲▲ Exponencial</span> ganha uma proporção parecida a mais a cada dia, de forma regular.</li>
-          <li><span class="badge b-acelerando">▲ Subindo</span> ganha mais votos por dia do que no começo da semana, mas sem padrão regular.</li>
+          <li><span class="badge b-acelerando">▲ Acelerando</span> ganha mais votos por dia do que no começo da semana, mas sem padrão regular.</li>
           <li><span class="badge b-linear">■ Linear</span> ganha mais ou menos o mesmo tanto todo dia.</li>
           <li><span class="badge b-esfriando">▼ Esfriando</span> ganha menos votos por dia do que no começo da semana.</li>
           <li><span class="badge b-pouco_volume">pouco volume</span> ganha poucos votos por dia; nesse nível a curva sobe e desce por acaso, então não dá para classificar.</li>
@@ -284,7 +280,7 @@
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CLASSES = {
-    exponencial: '▲▲ Exponencial', acelerando: '▲ Subindo',
+    exponencial: '▲▲ Exponencial', acelerando: '▲ Acelerando',
     linear: '■ Linear', esfriando: '▼ Esfriando', pouco_volume: 'pouco volume'
   };
   const vezes = v => v === null || v === undefined ? '—' : '×' + (v >= 10 ? fmt.format(Math.round(v)) : fmt1.format(v));
@@ -401,14 +397,20 @@
   function dicaAcima(t) {
     if (t.acima === null) return 'Ainda sem títulos parecidos suficientes para comparar';
     const n = v => fmt.format(Math.round(v));
-    const ep = t.max_episodio !== null && t.max_episodio !== undefined
-      ? ` O episódio que mais ganhou votos teve +${n(t.max_episodio)}, então votaram pelo menos ${n(t.max_episodio)} pessoas.` : '';
-    return `Ganhou ${n(t.novos_hoje)} votos hoje. Títulos parecidos (tipo, tamanho e idade) ganham uns ${n(t.esperado_hoje)} num dia como hoje.${ep}`;
+    const quem = t.por_episodio ? 'O episódio que mais ganhou votos teve' : 'Ganhou';
+    const parecidos = t.por_episodio ? 'Séries parecidas (tamanho e idade) costumam ter' : 'Títulos parecidos (tipo, tamanho e idade) costumam ganhar';
+    return `${quem} +${n(t.novos_hoje)} hoje. ${parecidos} uns ${n(t.esperado_hoje)} num dia como hoje.`;
+  }
+
+  function dicaHoje(t) {
+    if (!t.por_episodio) return '';
+    const soma = t.soma_episodios_hoje !== null && t.soma_episodios_hoje !== undefined
+      ? ` Somando todos os episódios: +${fmt.format(t.soma_episodios_hoje)}.` : '';
+    return ` title="Votos novos do episódio que mais ganhou.${soma}"`;
   }
 
   function linhaHTML(t) {
     const anos = t.ano ? (t.ano_fim && t.ano_fim !== t.ano ? `${t.ano}–${t.ano_fim}` : `${t.ano}`) : '';
-    const janela = t.dias_janela < 7 ? ` title="Estimativa com ${t.dias_janela} dia(s) de histórico"` : '';
     return `
       <span class="pos">${t.posicao}</span>
       <div class="titulo">
@@ -416,11 +418,10 @@
         <div class="meta"><span>${esc(t.tipo)}</span>${notaHTML(t.aprovacao)}</div>
         ${badgeClasse(t, 'classe-celular')}
       </div>
-      <div class="num c-votos"><span class="rot">Votos</span>${fmt.format(t.votos)}</div>
-      <div class="num c-hoje"><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
-      <div class="num c-media"${janela}><span class="rot">Média/dia</span>${fmt.format(Math.round(t.media_7d))}<small>+${fmt.format(t.novos_semana)}/sem${t.dias_janela < 7 ? '*' : ''}</small></div>
-      <div class="num c-cresc"${janela}><span class="rot">Cresc. 7d</span>${pct(t.cresc_pct)}</div>
-      <div class="num c-acel forte" title="${dicaAcima(t)}"><span class="rot">Em alta</span>${vezes(t.acima)}</div>
+      <div class="num c-votos"${t.por_episodio ? ' title="Votos do episódio mais votado"' : ''}><span class="rot">Votos</span>${fmt.format(t.votos)}</div>
+      <div class="num c-hoje"${dicaHoje(t)}><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
+      <div class="num c-alta forte" title="Grande e acima do normal ao mesmo tempo"><span class="rot">Em alta</span>${t.em_alta === null || t.em_alta === undefined ? '—' : fmt.format(Math.round(t.em_alta))}</div>
+      <div class="num c-acel" title="${dicaAcima(t)}"><span class="rot">Disparando</span>${vezes(t.acima)}</div>
       <div class="curva">${curvaSVG(aparar(t.curva))}</div>
       <div class="c-classe">${badgeClasse(t)}</div>`;
   }
@@ -436,7 +437,7 @@
       return true;
     });
     const val = t => t[estado.ordem] === null || t[estado.ordem] === undefined ? -Infinity : t[estado.ordem];
-    lista.sort((a, b) => (val(b) - val(a)) || (b.cresc_pct - a.cresc_pct));
+    lista.sort((a, b) => (val(b) - val(a)) || (b.novos_hoje - a.novos_hoje));
     return lista;
   }
 
@@ -501,7 +502,7 @@
   function cabecalho() {
     const sub = document.getElementById('sub');
     sub.textContent = `Filmes e séries ganhando votos mais rápido · dados do IMDb de ${fmtData(dados.data_imdb)} · ${dados.fotos} dia(s) de histórico`;
-    estado.ordem = dados.ordem_padrao || 'acima';
+    estado.ordem = dados.ordem_padrao || 'em_alta';
     document.getElementById('ordem').value = estado.ordem;
     const aviso = document.getElementById('aviso');
     const faltam = dados.filtros.dias_minimos_classificacao + 1 - dados.fotos;
@@ -509,7 +510,9 @@
     if (dados.fotos < 2) {
       partes.push('<strong>Primeira foto dos votos guardada.</strong> O ranking aparece depois da próxima atualização, amanhã.');
     } else {
-      if (faltam > 0) partes.push(`<strong>Histórico ainda curto.</strong> Os números “por semana” são estimados a partir dos dias que já existem (marcados com *). A tendência (exponencial, linear…) aparece em ${faltam} dia(s).`);
+      if (faltam > 0) partes.push(`<strong>Histórico ainda curto.</strong> A tendência (exponencial, linear…) aparece em ${faltam} dia(s).`);
+      const ds = dados.dias_series_por_episodio;
+      if (ds !== undefined && ds < 8) partes.push(`<strong>Séries:</strong> desde 21/12 são medidas pelo episódio mais votado. A curva e a tendência delas recomeçaram nesse dia; a tendência aparece com 7 dias (faltam ${8 - ds}).`);
     }
     if (partes.length) { aviso.innerHTML = partes.join('<br>'); aviso.hidden = false; }
   }
