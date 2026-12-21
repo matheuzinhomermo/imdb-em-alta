@@ -17,6 +17,18 @@
     "exponencial_regularidade_min": 0.6
   },
 
+  "series": {
+    "_explicacao": "Séries são medidas pelo episódio: votos = votos do episódio mais votado; votos do dia = votos novos do episódio que mais ganhou. Por isso os números são menores que os dos filmes e os mínimos abaixo também.",
+    "min_votos_total": 200,
+    "min_votos_novos_semana": 14,
+    "classificar_a_partir_de_votos_dia": 5
+  },
+
+  "em_alta": {
+    "_explicacao": "Em alta = votos de hoje elevados a 'peso' x Disparando elevado a (1 - peso). 0,5 = meio a meio; mais perto de 1 favorece títulos grandes, mais perto de 0 favorece o Disparando.",
+    "peso_votos_de_hoje": 0.5
+  },
+
   "acima_do_esperado": {
     "_explicacao": "Compara os votos novos de hoje com os de títulos do mesmo tipo, tamanho e idade. 'min_titulos_no_grupo' é o mínimo de títulos parecidos para a comparação valer; se faltar, o grupo é ampliado.",
     "min_titulos_no_grupo": 30
