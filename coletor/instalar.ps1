@@ -9,15 +9,23 @@ $base = "https://raw.githubusercontent.com/matheuzinhomermo/imdb-em-alta/main/co
 Write-Host ""
 Write-Host "== Instalando o coletor de notas do IMDb em alta ==" -ForegroundColor Cyan
 
-# 1. Python
-$python = (Get-Command python -ErrorAction SilentlyContinue).Source
-$pythonw = (Get-Command pythonw -ErrorAction SilentlyContinue).Source
-$versao = ""
-if ($python) { try { $versao = (& $python --version 2>&1) | Out-String } catch { $versao = "" } }
-if (-not $python -or -not $pythonw -or $versao -notmatch "Python 3") {
+# 1. Python (aceita o instalado pelo site python.org, com o "py", ou o da Microsoft Store)
+$python = $null
+foreach ($cmd in @("py", "python")) {
+    if ($python) { break }
+    if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { continue }
+    try {
+        if ($cmd -eq "py") { $exe = (& py -3 -c "import sys; print(sys.executable)" 2>$null) }
+        else { $exe = (& python -c "import sys; print(sys.executable)" 2>$null) }
+        if ($exe -and (Test-Path ($exe | Select-Object -Last 1))) { $python = ($exe | Select-Object -Last 1).Trim() }
+    } catch { }
+}
+if (-not $python) {
     Write-Host "Nao encontrei o Python. Instale pela Microsoft Store (procure 'Python 3.12') e rode este comando de novo." -ForegroundColor Red
     return
 }
+$pythonw = Join-Path (Split-Path $python) "pythonw.exe"
+if (-not (Test-Path $pythonw)) { $pythonw = $python }
 Write-Host "Python encontrado: $python"
 
 # 2. Pasta e programa
