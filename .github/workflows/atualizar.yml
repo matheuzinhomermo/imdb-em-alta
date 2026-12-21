@@ -38,6 +38,14 @@ jobs:
           else
             echo "Primeira execução: ainda não há histórico."
           fi
+          # divisão de notas (1 a 10) mandada pelo coletor no seu PC
+          mkdir -p notas_coletadas
+          if git fetch --depth=1 origin notas; then
+            git archive FETCH_HEAD | tar -x -C notas_coletadas
+            echo "Notas coletadas: $(ls notas_coletadas/notas 2>/dev/null | wc -l) arquivo(s)"
+          else
+            echo "Ainda não há notas coletadas pelo PC."
+          fi
 
       - name: Baixar dados do IMDb e calcular
         run: python3 scripts/atualizar.py
