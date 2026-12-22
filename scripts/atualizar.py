@@ -797,7 +797,7 @@ def primeiros_de_cada_ordem(titulos, quantos):
     escolhidos = {}
     for serie in (False, True):
         do_tipo = [t for t in titulos if t["serie"] == serie]
-        for chave in ("em_alta", "acima", "cresc_hoje_pct", "novos_hoje", "votos"):
+        for chave in ("em_alta", "acima", "cresc_hoje_pct", "novos_hoje"):
             ordem = sorted(do_tipo, key=lambda t: (t[chave] is not None, t[chave] or 0), reverse=True)
             for t in ordem[:quantos]:
                 escolhidos[t["id"]] = t
