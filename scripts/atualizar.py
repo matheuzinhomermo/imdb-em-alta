@@ -39,6 +39,7 @@ PASTA_HIST = Path(os.environ.get("PASTA_HISTORICO", RAIZ / "historico"))
 PASTA_DIAS = PASTA_HIST / "dias"
 PASTA_EP = PASTA_HIST / "episodios"
 PASTA_SERIES = PASTA_HIST / "series"
+PASTA_ESP = PASTA_HIST / "esperado"  # normal de cada título em cada dia (para os períodos)
 PASTA_SITE = Path(os.environ.get("PASTA_SITE", RAIZ / "site"))
 PASTA_NOTAS = Path(os.environ.get("PASTA_NOTAS", RAIZ / "notas_coletadas"))  # ramo "notas", do coletor no PC
 URL_BASE = os.environ.get("IMDB_URL_BASE", "https://datasets.imdbws.com").rstrip("/")
@@ -385,7 +386,7 @@ def chave_de_texto(texto):
     return (tipo, idade, int(q))
 
 
-def esperado_por_grupo(exemplos, meta, cfg, fator, primeira_vez, com_episodios):
+def esperado_por_grupo(exemplos, meta, cfg, fator, primeira_vez, com_episodios, gravar_raros=True):
     """
     Para cada título, quantos votos novos por dia seriam normais hoje para títulos
     parecidos: mesmo tipo (filme ou série), mesma idade e tamanho parecido.
@@ -448,10 +449,11 @@ def esperado_por_grupo(exemplos, meta, cfg, fator, primeira_vez, com_episodios):
     raro = cfg_a.get("grupo_raro_abaixo_de_titulos", 60)
     distintos = {k: len(set(v[1])) for k, v in finos.items()}
     raros = {k for k, n in distintos.items() if n < raro}
-    if dias_usados and de_hoje:
-        gravar_tsv_gz(pasta_longa / f"{hoje.isoformat()}.tsv.gz", "chave\ttconst\ttaxa",
-                      ((chave_texto(k), t, f"{x:.4g}") for k, t, x in de_hoje if k in raros))
-    apagar_antigos(pasta_longa, hoje, cfg_a.get("dias_de_comparacao_longa", 365))
+    if gravar_raros:
+        if dias_usados and de_hoje:
+            gravar_tsv_gz(pasta_longa / f"{hoje.isoformat()}.tsv.gz", "chave\ttconst\ttaxa",
+                          ((chave_texto(k), t, f"{x:.4g}") for k, t, x in de_hoje if k in raros))
+        apagar_antigos(pasta_longa, hoje, cfg_a.get("dias_de_comparacao_longa", 365))
     dias_longos = 0
     for arq in sorted(pasta_longa.glob("*.tsv.gz")):
         if dt.date.fromisoformat(arq.name[:10]) > limite:
@@ -517,6 +519,78 @@ def esperado_por_grupo(exemplos, meta, cfg, fator, primeira_vez, com_episodios):
             esperado[t] = max(normal * v0 * fator_hoje, 1.0)
             break
     return esperado, dias_usados, dias_longos
+
+
+# ---------------------------------------------------------------- períodos (7 dias, 30 dias, datas)
+
+def guardar_esperados(cfg, exemplos, meta, fator, primeira_vez, com_episodios, esperado_hoje):
+    """
+    Guarda o normal de cada título em cada dia (pasta historico/esperado, um arquivo por dia).
+    É o que permite calcular o Em alta e o Disparando de um período inteiro: soma os votos
+    novos dos dias e compara com a soma dos normais desses mesmos dias.
+    Dias que ainda não têm arquivo (os de antes desta função existir) são calculados uma
+    única vez, com os dados que existiam naquele dia. Só entram títulos que ganharam votos.
+    Devolve {dia: {título: normal por dia}} dos últimos 'dias_na_curva' dias.
+    """
+    dias = cfg["dias_na_curva"]
+    hoje = exemplos[-1][1]
+    PASTA_ESP.mkdir(parents=True, exist_ok=True)
+    for i, (d0, d1, ex) in enumerate(exemplos):
+        if (hoje - d1).days >= dias:
+            continue
+        arq = PASTA_ESP / f"{d1.isoformat()}.tsv.gz"
+        if d1 == hoje:
+            esp = esperado_hoje
+        elif arq.exists():
+            continue
+        else:
+            esp, _, _ = esperado_por_grupo(exemplos[:i + 1], meta, cfg, fator, primeira_vez,
+                                           com_episodios, gravar_raros=False)
+            log(f"  normal de {d1} calculado (dia que faltava)")
+        gravar_tsv_gz(arq, f"dias={(d1 - d0).days}\ntconst\tesperado",
+                      ((t, f"{esp[t]:.3g}") for t, (_v0, g) in sorted(ex.items()) if t in esp and g > 0))
+    apagar_antigos(PASTA_ESP, hoje, dias + 5)
+
+    por_dia = {}
+    for arq in sorted(PASTA_ESP.glob("*.tsv.gz")):
+        d1 = dt.date.fromisoformat(arq.name[:10])
+        if (hoje - d1).days >= dias or d1 > hoje:
+            continue
+        with gzip.open(arq, "rt", encoding="utf-8") as f:
+            cab = f.readline().strip()
+            gap = int(cab.split("=")[1]) if cab.startswith("dias=") else 1
+            f.readline()
+            linhas = [l.rstrip("\n").split("\t") for l in f]
+        valores = {t: float(e) for t, e in linhas}
+        for k in range(gap):  # um dia que o IMDb pulou fica dividido igualmente
+            por_dia[d1 - dt.timedelta(days=k)] = valores
+    return por_dia
+
+
+def montar_periodo(titulos, esperados, hoje, dias_curva):
+    """
+    Dados para a página calcular qualquer período dos últimos 'dias_curva' dias:
+    para cada título que passou no filtro, os votos novos de cada dia (a curva) e o
+    normal de cada dia. A conta do período é feita na própria página.
+    """
+    datas = [hoje - dt.timedelta(days=i) for i in range(dias_curva - 1, -1, -1)]
+    campos = ("id", "titulo", "tipo", "serie", "por_episodio", "ano", "ano_fim", "votos",
+              "classe", "salto", "estreia", "aprovacao", "curva")
+    lista = []
+    for t in titulos:
+        esp = [esperados.get(d, {}).get(t["id"]) for d in datas]
+        # num dia sem voto novo o normal não é guardado; usa o do dia mais próximo,
+        # que muda pouco de um dia para o outro (só onde o título tem dado no dia)
+        conhecidos = [i for i, e in enumerate(esp) if e is not None]
+        if conhecidos:
+            for i, (e, g) in enumerate(zip(esp, t["curva"])):
+                if e is None and g is not None:
+                    esp[i] = esp[min(conhecidos, key=lambda j: abs(j - i))]
+        esp = [float(f"{e:.3g}") if e is not None else None for e in esp]
+        item = {k: t[k] for k in campos}
+        item["esperado"] = esp
+        lista.append(item)
+    return {"dias": [d.isoformat() for d in datas], "titulos": lista}
 
 
 # ---------------------------------------------------------------- notas (divisão de 1 a 10)
@@ -685,8 +759,11 @@ def calcular(cfg, fotos, series, meta, ep_por_serie, notas, eps_da_serie, primei
         contador[t["serie"]] += 1
         t["posicao"] = contador[t["serie"]]
 
+    esperados = guardar_esperados(cfg, exemplos, meta, fator, primeira_vez, com_episodios, esperado)
+
     dias_series = len(series)
     extra = {
+        "_periodo": montar_periodo(titulos, esperados, hoje, dias_curva),
         "ordem_padrao": "em_alta",
         "peso_votos_de_hoje": peso_votos,
         "dias_de_comparacao": dias_comparacao,
@@ -890,11 +967,13 @@ def main():
         titulos, diag, extra, novos_do_dia = calcular(cfg, fotos, series, meta, ep_por_serie, notas,
                                                       eps_da_serie, primeira_vez, eps_com_votos)
         extra["notas_coletadas_em"] = notas_em
+        periodo = extra.pop("_periodo")
         coleta = atualizar_lista_coleta(hoje, novos_do_dia, meta, eps_por_serie)
         log(f"Lista de coleta: {len(coleta['diaria']['filme'])} filmes e {len(coleta['diaria']['serie'])} "
             f"séries por dia, {len(coleta['mensal'])} na coleta mensal")
     else:
         titulos, diag, extra = [], None, {"ordem_padrao": "em_alta", "volume_diario": [], "diagnostico_coleta": []}
+        periodo = {"dias": [], "titulos": []}
     log(f"Títulos que passaram no filtro: {len(titulos):,}")
     for linha in extra["diagnostico_coleta"]:
         log(f"  top {linha['quantos']}: corte {linha['corte_filmes']} votos/dia (filmes), "
@@ -924,7 +1003,9 @@ def main():
     PASTA_SITE.mkdir(parents=True, exist_ok=True)
     with open(PASTA_SITE / "dados.json", "w", encoding="utf-8") as f:
         json.dump(dados, f, ensure_ascii=False, separators=(",", ":"))
-    log("Pronto: site/dados.json atualizado.")
+    with open(PASTA_SITE / "periodo.json", "w", encoding="utf-8") as f:
+        json.dump(periodo, f, ensure_ascii=False, separators=(",", ":"))
+    log(f"Pronto: site/dados.json e site/periodo.json ({len(periodo['titulos']):,} títulos) atualizados.")
 
 
 if __name__ == "__main__":
