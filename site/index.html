@@ -79,6 +79,14 @@
   }
   .controles input[type=search] { flex: 1 1 200px; min-width: 0; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .periodos { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 10px 0 4px; }
+  .periodos .rotulo { color: var(--text-2); font-size: 14px; margin-right: 2px; }
+  .periodos .datas[hidden] { display: none; }
+  .periodos .datas { display: inline-flex; gap: 6px; align-items: center; color: var(--text-2); font-size: 14px; }
+  .periodos input[type=date] {
+    font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-height: 32px;
+  }
   .chip {
     font: inherit; font-size: 13px; cursor: pointer; color: var(--text-2);
     background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
@@ -199,13 +207,24 @@
     <button role="tab" data-tipo="serie" aria-selected="false">Séries</button>
   </div>
 
+  <div class="periodos" id="periodos" role="group" aria-label="Período">
+    <span class="rotulo">Período:</span>
+    <button class="chip" data-periodo="1" aria-pressed="true">Hoje</button>
+    <button class="chip" data-periodo="7" aria-pressed="false">7 dias</button>
+    <button class="chip" data-periodo="30" aria-pressed="false">30 dias</button>
+    <button class="chip" data-periodo="datas" aria-pressed="false">Escolher datas</button>
+    <span class="datas" id="datas" hidden>
+      <input type="date" id="de" aria-label="De"> até <input type="date" id="ate" aria-label="Até">
+    </span>
+  </div>
+
   <div class="controles" role="search">
     <input type="search" id="busca" placeholder="Buscar título…" aria-label="Buscar título">
     <select id="ordem" aria-label="Ordenar por">
       <option value="em_alta">Mais em alta</option>
       <option value="acima">Mais disparando</option>
-      <option value="cresc_hoje_pct">Maior crescimento hoje (%)</option>
-      <option value="novos_hoje">Mais votos novos hoje</option>
+      <option value="cresc_hoje_pct" id="opt-cresc">Maior crescimento hoje (%)</option>
+      <option value="novos_hoje" id="opt-novos">Mais votos novos hoje</option>
     </select>
     <div class="chips" id="chips" aria-label="Tendência">
       <button class="chip" data-classe="" aria-pressed="true">Todas</button>
@@ -223,7 +242,7 @@
   <div class="cab" role="row">
     <span>#</span>
     <span class="esq">Título</span>
-    <button data-ordem="novos_hoje">Hoje</button>
+    <button data-ordem="novos_hoje" id="cab-hoje">Hoje</button>
     <button data-ordem="em_alta">Em alta</button>
     <button data-ordem="acima">Disparando</button>
     <span class="esq">Votos novos por dia</span>
@@ -240,7 +259,8 @@
       <li><b>Filmes e séries</b> têm rankings separados, cada um com a própria numeração.</li>
       <li><b>Séries</b>: são medidas pelo episódio. O tamanho delas é o total de votos do episódio mais votado, e <b>Hoje</b> são os votos novos do episódio que mais ganhou no dia. Uma pessoa pode dar nota em dezenas de episódios de uma vez, mas só uma vez em cada um; medindo assim, ela conta 1, e não 150. Por isso os números das séries são bem menores que os dos filmes. Passe o mouse sobre “Hoje” para ver a soma de todos os episódios.</li>
       <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,-1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
-      <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
+      <li><b>Período</b>: “Hoje” mostra só o último dia. “7 dias”, “30 dias” e “Escolher datas” somam os votos novos de todos os dias do período e comparam com a soma do normal de títulos parecidos nesses mesmos dias; o Em alta e o Disparando são a mesma conta de hoje, feita sobre o período. A faixa sombreada da curva mostra os dias escolhidos. A tendência continua sendo a dos últimos 7 dias. Entram os títulos que passaram no filtro hoje.</li>
+      <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias, ou o período escolhido. Passe o dedo ou o mouse para ver cada dia.</li>
       <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias. Ela desconta o movimento geral do IMDb em cada dia (fins de semana e feriados têm mais votos para todo mundo):
         <ul>
           <li><span class="badge b-exponencial">▲▲ Exponencial</span> ganha uma proporção parecida a mais a cada dia, de forma regular.</li>
@@ -315,8 +335,62 @@
 
   let tipoSalvo = 'filme';
   try { tipoSalvo = localStorage.getItem('imdb-em-alta-tipo') === 'serie' ? 'serie' : 'filme'; } catch (e) {}
-  const estado = { busca: '', tipo: tipoSalvo, ordem: 'acima', classe: '', estreias: false };
+  const estado = { busca: '', tipo: tipoSalvo, ordem: 'acima', classe: '', estreias: false,
+                   periodo: '1', de: null, ate: null };
   let dados = null;
+  let per = null;          // periodo.json: votos novos e normal de cada dia, para os períodos
+  let listaPeriodo = null; // títulos já calculados para o período escolhido
+  let primeiroDia = 0;     // índice do primeiro dia com dado no periodo.json
+  const noPeriodo = () => estado.periodo !== '1';
+
+  // índices (na lista de dias do periodo.json) do começo e do fim do período escolhido
+  function faixaDoPeriodo() {
+    const n = per.dias.length;
+    if (estado.periodo === 'datas') {
+      let a = per.dias.indexOf(estado.de), b = per.dias.indexOf(estado.ate);
+      if (a < 0) a = 0;
+      if (b < 0) b = n - 1;
+      return a <= b ? [a, b] : [b, a];
+    }
+    return [Math.max(primeiroDia, n - Number(estado.periodo)), n - 1];
+  }
+
+  // Em alta e Disparando do período: soma dos votos novos dos dias ÷ soma dos normais
+  // desses mesmos dias, com o mesmo desconto do acaso e o mesmo peso da conta de hoje.
+  function calcularPeriodo() {
+    const [a, b] = faixaDoPeriodo();
+    const peso = dados.peso_votos_de_hoje ?? 0.5;
+    const lista = [];
+    for (const t of per.titulos) {
+      let tot = 0, G = 0, E = 0, n = 0, depois = 0, tem = false;
+      for (let i = a; i < t.curva.length; i++) {
+        const g = t.curva[i];
+        if (g === null) continue;
+        depois += g;
+        if (i > b) continue;
+        tem = true; tot += g;
+        const e = t.esperado[i];
+        if (e !== null) { G += Math.max(g, 0); E += e; n++; }
+      }
+      if (!tem) continue;
+      const cons = G > 0 ? G * Math.max(0, 1 - 3 / Math.sqrt(G)) : 0;
+      const antes = t.votos - depois;
+      lista.push(Object.assign({}, t, {
+        novos_hoje: tot,
+        em_alta: n ? (cons / n) / Math.pow(Math.max(E / n, 2), 1 - peso) : null,
+        acima: n ? cons / Math.max(E, 2 * n) : null,
+        esperado_hoje: n ? E : null,
+        cresc_hoje_pct: !t.serie && antes > 0 ? tot / antes * 100 : null,
+        soma_episodios_hoje: null,
+      }));
+    }
+    lista.sort((x, y) => ((y.em_alta ?? -1) - (x.em_alta ?? -1)) || (y.novos_hoje - x.novos_hoje));
+    const cont = { true: 0, false: 0 };
+    lista.forEach(t => { t.posicao = ++cont[t.serie]; });
+    listaPeriodo = lista;
+  }
+
+  const fonte = () => noPeriodo() && listaPeriodo ? listaPeriodo : dados.titulos;
 
   function badgeClasse(t, extra = '') {
     if (!t.classe) return `<span class="badge b-espera ${extra}" title="A tendência aparece com 7 dias de histórico">aguardando 7 dias</span>`;
@@ -331,7 +405,7 @@
     return curva.slice(i);
   }
 
-  function curvaSVG(curva) {
+  function curvaSVG(curva, ini = curva.length - 7, fim = curva.length - 1) {
     const W = 170, H = 40, n = curva.length;
     const vals = curva.filter(v => v !== null);
     if (vals.length < 1) return '';
@@ -350,10 +424,12 @@
     if (pts.length) {
       area = `M${pts[0][0].toFixed(1)},${H} ` + pts.map(p => `L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ') + ` L${pts[pts.length - 1][0].toFixed(1)},${H} Z`;
     }
-    const janelaX = x(Math.max(0, n - 7)) - (n > 1 ? W / (n - 1) / 2 : 0);
+    const meio = n > 1 ? W / (n - 1) / 2 : 0;
+    const janelaX = Math.max(0, x(Math.max(0, ini)) - meio);
+    const janelaFim = Math.min(W, x(Math.min(n - 1, fim)) + meio);
     const ult = pts[pts.length - 1];
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Votos novos por dia nos últimos ${n} dias">
-      <rect x="${Math.max(0, janelaX).toFixed(1)}" y="0" width="${(W - Math.max(0, janelaX)).toFixed(1)}" height="${H}" fill="var(--janela)"/>
+      <rect x="${janelaX.toFixed(1)}" y="0" width="${Math.max(0, janelaFim - janelaX).toFixed(1)}" height="${H}" fill="var(--janela)"/>
       <path d="${area}" fill="var(--serie-area)" stroke="none"/>
       <path d="${caminho}" fill="none" stroke="var(--serie)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       ${ult ? `<circle cx="${ult[0].toFixed(1)}" cy="${ult[1].toFixed(1)}" r="2.6" fill="var(--serie)" stroke="var(--surface)" stroke-width="1"/>` : ''}
@@ -397,17 +473,27 @@
     const n = v => fmt.format(Math.round(v));
     const quem = t.por_episodio ? 'O episódio que mais ganhou votos teve' : 'Ganhou';
     const parecidos = t.por_episodio ? 'Séries parecidas (tamanho e idade) costumam ter' : 'Títulos parecidos (tipo, tamanho e idade) costumam ganhar';
+    if (noPeriodo()) {
+      const p = t.por_episodio ? 'Séries parecidas (tamanho e idade) costumam ter' : 'Títulos parecidos (tipo, tamanho e idade) costumam ganhar';
+      const q = t.por_episodio ? 'Somando o episódio que mais ganhou em cada dia, teve' : 'Ganhou';
+      return `${q} +${n(t.novos_hoje)} no período. ${p} uns ${n(t.esperado_hoje)} nesses mesmos dias.`;
+    }
     return `${quem} +${n(t.novos_hoje)} hoje. ${parecidos} uns ${n(t.esperado_hoje)} num dia como hoje.`;
   }
 
   function dicaHoje(t) {
     if (!t.por_episodio) return '';
+    if (noPeriodo()) return ' title="Votos novos do episódio que mais ganhou em cada dia, somados."';
     const soma = t.soma_episodios_hoje !== null && t.soma_episodios_hoje !== undefined
       ? ` Somando todos os episódios: +${fmt.format(t.soma_episodios_hoje)}.` : '';
     return ` title="Votos novos do episódio que mais ganhou.${soma}"`;
   }
 
   function linhaHTML(t) {
+    const curva = aparar(t.curva);
+    const corte = t.curva.length - curva.length;
+    let faixa = [curva.length - 7, curva.length - 1];
+    if (noPeriodo() && per) { const [a, b] = faixaDoPeriodo(); faixa = [a - corte, b - corte]; }
     const anos = t.ano ? (t.ano_fim && t.ano_fim !== t.ano ? `${t.ano}–${t.ano_fim}` : `${t.ano}`) : '';
     return `
       <span class="pos">${t.posicao}</span>
@@ -416,16 +502,16 @@
         <div class="meta"><span>${esc(t.tipo)}</span>${notaHTML(t.aprovacao)}</div>
         ${badgeClasse(t, 'classe-celular')}
       </div>
-      <div class="num c-hoje"${dicaHoje(t)}><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
+      <div class="num c-hoje"${dicaHoje(t)}><span class="rot">${noPeriodo() ? 'Período' : 'Hoje'}</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${t.cresc_hoje_pct === null || t.cresc_hoje_pct === undefined ? '' : pct(t.cresc_hoje_pct)}</small></div>
       <div class="num c-alta forte" title="Grande e acima do normal ao mesmo tempo"><span class="rot">Em alta</span>${t.em_alta === null || t.em_alta === undefined ? '—' : fmt.format(Math.round(t.em_alta))}</div>
       <div class="num c-acel" title="${dicaAcima(t)}"><span class="rot">Disparando</span>${vezes(t.acima)}</div>
-      <div class="curva">${curvaSVG(aparar(t.curva))}</div>
+      <div class="curva">${curvaSVG(curva, faixa[0], faixa[1])}</div>
       <div class="c-classe">${badgeClasse(t)}</div>`;
   }
 
   function filtrar() {
     const q = estado.busca.trim().toLowerCase();
-    let lista = dados.titulos.filter(t => {
+    let lista = fonte().filter(t => {
       if (estado.tipo === 'filme' && SERIES.has(t.tipo)) return false;
       if (estado.tipo === 'serie' && !SERIES.has(t.tipo)) return false;
       if (estado.classe && t.classe !== estado.classe) return false;
@@ -443,11 +529,19 @@
     const el = document.getElementById('lista');
     document.querySelectorAll('.cab button').forEach(b =>
       b.dataset.ordem === estado.ordem ? b.setAttribute('aria-sort', 'descending') : b.removeAttribute('aria-sort'));
-    const total = dados.total_por_tipo ? dados.total_por_tipo[estado.tipo] : dados.total_no_filtro;
-    const mostrados = dados.titulos.filter(t => (estado.tipo === 'serie') === SERIES.has(t.tipo)).length;
-    document.getElementById('contagem').textContent =
-      `${fmt.format(Math.min(lista.length, 400))} título(s) nesta ordem` +
-      (total > mostrados ? ` · ${fmt.format(total)} passaram no filtro; a página traz os 400 primeiros de cada ordenação` : '');
+    let texto;
+    if (noPeriodo() && per) {
+      const [a, b] = faixaDoPeriodo();
+      texto = `De ${fmtData(per.dias[a]).slice(0, 5)} a ${fmtData(per.dias[b]).slice(0, 5)} · ${fmt.format(lista.length)} título(s)` +
+        (lista.length > 400 ? ', mostrando os 400 primeiros' : '');
+      if (estado.tipo === 'serie' && per.dias[a] < '2026-12-21') texto += ' · séries só têm dados a partir de 21/12';
+    } else {
+      const total = dados.total_por_tipo ? dados.total_por_tipo[estado.tipo] : dados.total_no_filtro;
+      const mostrados = dados.titulos.filter(t => (estado.tipo === 'serie') === SERIES.has(t.tipo)).length;
+      texto = `${fmt.format(Math.min(lista.length, 400))} título(s) nesta ordem` +
+        (total > mostrados ? ` · ${fmt.format(total)} passaram no filtro; a página traz os 400 primeiros de cada ordenação` : '');
+    }
+    document.getElementById('contagem').textContent = texto;
     if (!lista.length) {
       el.innerHTML = `<div class="vazio">${dados.titulos.length ? 'Nenhum título com esses filtros.' : 'Ainda não há ranking. Ele aparece depois da segunda atualização.'}</div>`;
       return;
@@ -538,10 +632,57 @@
   document.getElementById('chips').addEventListener('click', e => {
     const c = e.target.closest('.chip'); if (!c) return;
     estado.classe = c.dataset.classe;
-    document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === c ? 'true' : 'false'));
+    document.querySelectorAll('#chips .chip').forEach(x => x.setAttribute('aria-pressed', x === c ? 'true' : 'false'));
     desenhar();
   });
   document.getElementById('estreias').addEventListener('change', e => { estado.estreias = e.target.checked; desenhar(); });
+
+  const de = document.getElementById('de'), ate = document.getElementById('ate');
+  function rotulosDoPeriodo() {
+    const p = noPeriodo();
+    document.getElementById('cab-hoje').textContent = p ? 'No período' : 'Hoje';
+    document.getElementById('opt-cresc').textContent = p ? 'Maior crescimento no período (%)' : 'Maior crescimento hoje (%)';
+    document.getElementById('opt-novos').textContent = p ? 'Mais votos novos no período' : 'Mais votos novos hoje';
+    document.getElementById('datas').hidden = estado.periodo !== 'datas';
+  }
+  async function trocarPeriodo() {
+    rotulosDoPeriodo();
+    if (noPeriodo() && !per) {
+      document.getElementById('contagem').textContent = 'Carregando os dias anteriores…';
+      try {
+        const r = await fetch('periodo.json', { cache: 'no-cache' });
+        if (!r.ok) throw new Error(r.status);
+        per = await r.json();
+      } catch (e) {
+        document.getElementById('contagem').textContent = 'Os dados dos períodos ainda não existem. Eles aparecem depois da próxima atualização.';
+        return;
+      }
+      // primeiro dia com dado de verdade e o último dia
+      let primeiro = per.dias.length - 1;
+      for (const t of per.titulos) {
+        const i = t.esperado.findIndex(e => e !== null);
+        if (i >= 0 && i < primeiro) primeiro = i;
+      }
+      primeiroDia = primeiro;
+      de.min = ate.min = per.dias[primeiro];
+      de.max = ate.max = per.dias[per.dias.length - 1];
+      estado.de = de.value = per.dias[Math.max(primeiro, per.dias.length - 7)];
+      estado.ate = ate.value = per.dias[per.dias.length - 1];
+    }
+    if (noPeriodo()) calcularPeriodo();
+    desenhar();
+  }
+  document.getElementById('periodos').addEventListener('click', e => {
+    const c = e.target.closest('.chip'); if (!c || !dados) return;
+    estado.periodo = c.dataset.periodo;
+    document.querySelectorAll('#periodos .chip').forEach(x => x.setAttribute('aria-pressed', x === c ? 'true' : 'false'));
+    trocarPeriodo();
+  });
+  [de, ate].forEach(inp => inp.addEventListener('change', () => {
+    if (!inp.value) return;
+    estado.de = de.value; estado.ate = ate.value;
+    calcularPeriodo(); desenhar();
+  }));
 
   fetch('dados.json', { cache: 'no-cache' })
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
