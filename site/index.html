@@ -93,7 +93,7 @@
   /* ---- lista: tabela no computador, cartões no celular ---- */
   .cab, .item {
     display: grid; align-items: center; gap: 12px;
-    grid-template-columns: 30px minmax(200px, 1fr) 90px 80px 80px 92px 150px 112px;
+    grid-template-columns: 30px minmax(200px, 1fr) 80px 80px 92px 150px 112px;
   }
   .cab {
     font-size: 12px; color: var(--text-2); padding: 6px 12px;
@@ -162,16 +162,16 @@
   @media (max-width: 900px) {
     .cab { display: none; }
     .item {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       grid-template-areas:
-        "titulo titulo titulo titulo"
-        "alta   disp   hoje   votos"
-        "curva  curva  curva  curva";
+        "titulo titulo titulo"
+        "alta   disp   hoje"
+        "curva  curva  curva";
       row-gap: 8px; column-gap: 8px; padding: 12px; align-items: start;
     }
     .pos { display: none; }
     .titulo { grid-area: titulo; }
-    .c-votos { grid-area: votos; } .c-hoje { grid-area: hoje; }
+    .c-hoje { grid-area: hoje; }
     .c-alta { grid-area: alta; } .c-acel { grid-area: disp; }
     .curva { grid-area: curva; }
     .c-classe { display: none; }
@@ -206,7 +206,6 @@
       <option value="acima">Mais disparando</option>
       <option value="cresc_hoje_pct">Maior crescimento hoje (%)</option>
       <option value="novos_hoje">Mais votos novos hoje</option>
-      <option value="votos">Mais votos no total</option>
     </select>
     <div class="chips" id="chips" aria-label="Tendência">
       <button class="chip" data-classe="" aria-pressed="true">Todas</button>
@@ -224,7 +223,6 @@
   <div class="cab" role="row">
     <span>#</span>
     <span class="esq">Título</span>
-    <button data-ordem="votos">Votos</button>
     <button data-ordem="novos_hoje">Hoje</button>
     <button data-ordem="em_alta">Em alta</button>
     <button data-ordem="acima">Disparando</button>
@@ -236,11 +234,11 @@
   <details>
     <summary>Como ler esta página</summary>
     <ul>
-      <li><b>Votos</b>: total de votos do título. <b>Hoje</b>: quantos votos ele ganhou desde a última atualização do IMDb (embaixo, o quanto isso representa do total).</li>
+      <li><b>Hoje</b>: quantos votos o título ganhou desde a última atualização do IMDb (embaixo, o quanto isso representa dos votos que ele já tinha).</li>
       <li><b>Em alta</b>: o que está grande e acima do normal ao mesmo tempo. Mistura, meio a meio, os votos de hoje com o Disparando. Um filme gigante no ritmo de sempre ou um título minúsculo que ganhou poucos votos não chegam ao topo; quem chega é quem está fazendo barulho de verdade. É a ordem padrão do ranking.</li>
       <li><b>Disparando</b>: votos de hoje divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade). <b>×10</b> quer dizer dez vezes o normal. Mostra quem saiu do normal de repente, mesmo que seja pequeno. O normal vem de todos os dias guardados do último mês, é ajustado ao movimento do IMDb no dia (fins de semana e feriados têm mais votos para todo mundo), e a conta desconta o quanto o número de votos do dia pode variar por acaso. Passe o mouse sobre o número para ver de onde veio.</li>
       <li><b>Filmes e séries</b> têm rankings separados, cada um com a própria numeração.</li>
-      <li><b>Séries</b>: são medidas pelo episódio. <b>Votos</b> é o total do episódio mais votado da série, e <b>Hoje</b> são os votos novos do episódio que mais ganhou no dia. Uma pessoa pode dar nota em dezenas de episódios de uma vez, mas só uma vez em cada um; medindo assim, ela conta 1, e não 150. Por isso os números das séries são bem menores que os dos filmes. Passe o mouse sobre “Hoje” para ver a soma de todos os episódios.</li>
+      <li><b>Séries</b>: são medidas pelo episódio. O tamanho delas é o total de votos do episódio mais votado, e <b>Hoje</b> são os votos novos do episódio que mais ganhou no dia. Uma pessoa pode dar nota em dezenas de episódios de uma vez, mas só uma vez em cada um; medindo assim, ela conta 1, e não 150. Por isso os números das séries são bem menores que os dos filmes. Passe o mouse sobre “Hoje” para ver a soma de todos os episódios.</li>
       <li><b>Nota</b>: das notas de 1 a 10, mostra o lado que tem mais votos. <span class="aprovacao gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 80%</span> quer dizer que 80% dos votos foram de 6 a 10; <span class="aprovacao nao-gostou"><svg viewBox="1.5 0 24 24" fill="currentColor" style="transform:scale(-1,-1)"><path d="M14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9H4v12h14c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06z"/></svg> 60%</span>, que 60% foram de 1 a 5. Em filmes, conta todos os votos; em séries, é a média dos episódios de cada temporada e, depois, a média das temporadas. Aparece quando a divisão de notas do título já foi coletada.</li>
       <li><b>Curva</b>: votos novos por dia (até 30 dias). A faixa sombreada são os últimos 7 dias. Passe o dedo ou o mouse para ver cada dia.</li>
       <li><b>Tendência</b> (aparece com 7 dias de histórico), comparando os votos diários dos últimos 7 dias. Ela desconta o movimento geral do IMDb em cada dia (fins de semana e feriados têm mais votos para todo mundo):
@@ -418,7 +416,6 @@
         <div class="meta"><span>${esc(t.tipo)}</span>${notaHTML(t.aprovacao)}</div>
         ${badgeClasse(t, 'classe-celular')}
       </div>
-      <div class="num c-votos"${t.por_episodio ? ' title="Votos do episódio mais votado"' : ''}><span class="rot">Votos</span>${fmt.format(t.votos)}</div>
       <div class="num c-hoje"${dicaHoje(t)}><span class="rot">Hoje</span>+${fmt.format(Math.round(t.novos_hoje))}<small>${pct(t.cresc_hoje_pct)}</small></div>
       <div class="num c-alta forte" title="Grande e acima do normal ao mesmo tempo"><span class="rot">Em alta</span>${t.em_alta === null || t.em_alta === undefined ? '—' : fmt.format(Math.round(t.em_alta))}</div>
       <div class="num c-acel" title="${dicaAcima(t)}"><span class="rot">Disparando</span>${vezes(t.acima)}</div>
