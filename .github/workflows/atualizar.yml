@@ -47,6 +47,9 @@ jobs:
             echo "Ainda não há notas coletadas pelo PC."
           fi
 
+      - name: Instalar o numpy (conta da curva do normal)
+        run: python3 -m pip install --quiet numpy
+
       - name: Baixar dados do IMDb e calcular
         run: python3 scripts/atualizar.py
 
