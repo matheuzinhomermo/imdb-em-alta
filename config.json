@@ -1,13 +1,13 @@
 {
   "_leia_me": "Configurações do ranking. Mude os números abaixo e salve; a próxima atualização já usa os novos valores.",
-
-  "min_votos_total": 500,
+  "min_votos_total": 200,
   "min_votos_novos_semana": 50,
-
-  "tipos": ["movie", "tvSeries", "tvMiniSeries"],
-
-  "estreia_dias": 180,
-
+  "tipos": [
+    "movie",
+    "tvSeries",
+    "tvMiniSeries"
+  ],
+  "estreia_dias": 60,
   "classificacao": {
     "dias_minimos": 7,
     "classificar_a_partir_de_votos_dia": 20,
@@ -16,34 +16,35 @@
     "exponencial_crescimento_diario_min": 0.08,
     "exponencial_regularidade_min": 0.6
   },
-
   "series": {
-    "_explicacao": "Séries são medidas pelo episódio: votos = votos do episódio mais votado; votos do dia = votos novos do episódio que mais ganhou. Por isso os números são menores que os dos filmes e os mínimos abaixo também.",
+    "_explicacao": "Séries são medidas pelo episódio que mais ganhou votos no dia (votos novos, tamanho e idade desse episódio). Por isso os números são menores que os dos filmes e os mínimos abaixo também.",
     "min_votos_total": 200,
     "min_votos_novos_semana": 14,
     "classificar_a_partir_de_votos_dia": 5
   },
-
   "em_alta": {
-    "_explicacao": "Em alta = votos de hoje elevados a 'peso' x Disparando elevado a (1 - peso). 0,5 = meio a meio; mais perto de 1 favorece títulos grandes, mais perto de 0 favorece o Disparando.",
+    "_explicacao": "Em alta = votos de hoje elevados a 'peso' x Viral elevado a (1 - peso). 0,5 = meio a meio; mais perto de 1 favorece títulos grandes, mais perto de 0 favorece o Viral.",
     "peso_votos_de_hoje": 0.5
   },
-
-  "acima_do_esperado": {
-    "_explicacao": "Compara os votos novos de hoje com os de títulos do mesmo tipo, tamanho e idade. 'min_titulos_no_grupo' é o mínimo de títulos parecidos para a comparação valer; se faltar, o grupo é ampliado.",
-    "min_titulos_no_grupo": 30
-  },
-
   "coleta_de_notas": {
     "_explicacao": "Limites testados no diagnóstico da lista de coleta da divisão de notas (1 a 10).",
-    "limites_votos_dia": [100, 150, 200, 300, 400, 500, 800],
+    "limites_votos_dia": [
+      100,
+      150,
+      200,
+      300,
+      400,
+      500,
+      800
+    ],
     "dias_de_episodios_guardados": 35
   },
-
   "max_titulos_na_pagina": 400,
   "dias_na_curva": 30,
-
   "_avancado": "Os itens abaixo controlam quanto histórico é guardado. Não precisa mexer.",
   "guardar_a_partir_de_votos": 200,
-  "dias_guardados": 120
+  "dias_guardados": 120,
+  "curva_do_normal": {
+    "_explicacao": "O normal (votos novos esperados por dia) vem de uma curva aprendida todo dia com todos os títulos dos últimos 30 dias: quanto um título costuma ganhar para o seu tamanho e a sua idade. Numa série, conta o episódio que mais ganhou no dia, com o tamanho e a idade dele."
+  }
 }
