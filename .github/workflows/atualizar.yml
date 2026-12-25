@@ -65,6 +65,22 @@ jobs:
           # um único commit, substituído todo dia, para o repositório não crescer sem parar
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" dados
 
+      - name: Enviar a página para o Cloudflare (branch site)
+        # O Cloudflare Pages publica o que estiver no branch "site": a página em public/
+        # e a tela de senha em functions/.
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -rf /tmp/pagina && mkdir -p /tmp/pagina
+          cp -r site /tmp/pagina/public
+          cp -r cloudflare/functions /tmp/pagina/functions
+          cd /tmp/pagina
+          git init -q -b site
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Página de $(date -u +%F)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+
       - name: Preparar a página
         uses: actions/configure-pages@v5
 
