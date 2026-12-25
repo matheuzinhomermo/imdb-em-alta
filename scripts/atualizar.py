@@ -936,6 +936,9 @@ def main():
             foto[t] = (proprio, soma_ep.get(t, 0))
     meta = {t: meta[t] for t in foto}
     log(f"  {len(foto):,} filmes/séries entram no histórico ({piso}+ votos)")
+    # tipo e ano de cada título do histórico, para estudar como o ritmo muda com tamanho e idade
+    gravar_tsv_gz(PASTA_HIST / "anos.tsv.gz", "tconst\ttipo\tano",
+                  ((t, m["tipo"], m["ano"] or "") for t, m in sorted(meta.items())))
 
     salvar_dia(hoje, foto)
     apagar_antigos(PASTA_DIAS, hoje, cfg["dias_guardados"])
