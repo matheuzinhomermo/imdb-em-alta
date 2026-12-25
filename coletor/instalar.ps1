@@ -1,10 +1,10 @@
 # IMDb em alta — instala o coletor de notas no seu PC.
 # Rode no PowerShell com:
-#   irm https://raw.githubusercontent.com/matheuzinhomermo/imdb-em-alta/main/coletor/instalar.ps1 | iex
+#   irm https://raw.githubusercontent.com/matheuzinhomermo/imdb-em-alta-coletor/main/instalar.ps1 | iex
 
 $ErrorActionPreference = "Stop"
 $pasta = Join-Path $env:USERPROFILE "imdb-coletor"
-$base = "https://raw.githubusercontent.com/matheuzinhomermo/imdb-em-alta/main/coletor"
+$base = "https://raw.githubusercontent.com/matheuzinhomermo/imdb-em-alta-coletor/main"
 
 Write-Host ""
 Write-Host "== Instalando o coletor de notas do IMDb em alta ==" -ForegroundColor Cyan
