@@ -50,9 +50,10 @@ Troque `SEU-USUARIO` pelo seu nome de usuário do GitHub. No celular, abra o lin
 A atualização roda sozinha todo dia às 8h23 e às 18h23 (horário de Brasília). Não depende do seu computador.
 
 - Filmes e séries têm **rankings separados**, em duas abas.
-- O ranking é ordenado por **Em alta**: o que está grande e acima do normal ao mesmo tempo (média, meio a meio, entre os votos de hoje e o Disparando).
-- **Disparando**: votos novos do dia divididos pelo normal de títulos parecidos (mesmo tipo, tamanho e idade), calculado com todos os dias do último mês e ajustado ao movimento do IMDb no dia. Mostra quem saiu do normal de repente, mesmo que seja pequeno.
-- **Séries** são medidas pelo episódio: “Votos” é o total do episódio mais votado e “Hoje” são os votos novos do episódio que mais ganhou. Uma pessoa que dá nota em 150 episódios de uma vez conta 1, e não 150.
+- Colunas: **Top** (votos novos no período), **Viral** (votos novos ÷ o normal para o tamanho e a idade do título) e **Em alta** (metade Top, metade Viral; o 1º do período vale 100). O ranking é ordenado por Em alta.
+- O **normal** vem de uma curva aprendida todo dia com todos os títulos dos últimos 30 dias: uma regressão de Poisson em que o logaritmo dos votos novos por dia é um polinômio do logaritmo do tamanho e do logaritmo da idade em dias. Os votos de cada dia são ajustados ao movimento do IMDb naquele dia. Há uma curva para filmes e outra para episódios de séries.
+- **Períodos**: Hoje, 7 dias, 30 dias ou datas escolhidas. A página soma os votos novos e os normais dos dias do período (`site/periodo.json`).
+- **Séries** são medidas pelo episódio que mais ganhou votos no dia, com o tamanho e a idade desse episódio. Uma pessoa que dá nota em 150 episódios de uma vez conta 1, e não 150.
 - A **nota** (joinha azul ou rosa) aparece quando a divisão de notas de 1 a 10 do título já foi coletada.
 
 ## Coletor de notas (no seu PC)
@@ -60,10 +61,10 @@ A atualização roda sozinha todo dia às 8h23 e às 18h23 (horário de Brasíli
 A divisão de notas de 1 a 10 (o joinha azul ou rosa) é coletada no seu PC, porque o IMDb bloqueia os servidores do GitHub. Para instalar, abra o PowerShell e cole:
 
 ```
-irm https://raw.githubusercontent.com/matheuzinhomermo/imdb-em-alta/main/coletor/instalar.ps1 | iex
+irm https://raw.githubusercontent.com/matheuzinhomermo/imdb-em-alta-coletor/main/instalar.ps1 | iex
 ```
 
-Ele pede a chave do GitHub (que só pode gravar neste projeto), agenda a coleta para todo dia às 9h e ao entrar no Windows, e faz a primeira coleta na hora. Os números vão para o ramo `notas` do repositório. Tudo fica na pasta `imdb-coletor` dentro da sua pasta de usuário; o que aconteceu em cada coleta está em `coletor.log`.
+O código do coletor fica no repositório público `imdb-em-alta-coletor` (só o programa, sem dados), para ele poder se atualizar sozinho. Ele pede a chave do GitHub (que só pode gravar neste projeto) se ainda não tiver, agenda a coleta para todo dia às 9h e ao entrar no Windows, e faz a primeira coleta na hora. Além das notas, ele busca as datas de estreia que faltam (`datas/lancamentos.tsv.gz`). Os números vão para o ramo `notas` do repositório. Tudo fica na pasta `imdb-coletor` dentro da sua pasta de usuário; o que aconteceu em cada coleta está em `coletor.log`.
 
 ## Mudar os filtros
 
@@ -75,11 +76,10 @@ Na página, a seção **Sobre os filtros** mostra quantos títulos passariam com
 
 Outras opções do `config.json`:
 - `tipos`: quais tipos entram (`movie` = filme, `tvSeries` = série, `tvMiniSeries` = minissérie; dá para incluir `tvMovie`, `tvSpecial`).
-- `estreia_dias`: até quantos dias depois do ano de lançamento conta como estreia.
+- `estreia_dias`: até quantos dias depois da estreia o título aparece em “Só estreias”.
 - `classificacao`: os limites que separam exponencial, acelerando, linear e esfriando. `classificar_a_partir_de_votos_dia` é o mínimo de votos por dia para classificar; abaixo disso aparece “pouco volume”.
 - `series`: os mínimos para séries, que são menores porque séries são medidas pelo episódio.
-- `em_alta`: o peso dos votos de hoje no “Em alta” (0,5 = meio a meio com o Disparando).
-- `acima_do_esperado`: quantos títulos parecidos são necessários para a comparação do “Disparando” valer.
+- `em_alta`: o peso dos votos novos no “Em alta” (0,5 = meio a meio com o Viral).
 - `coleta_de_notas`: limites testados no diagnóstico da lista de coleta da divisão de notas e quantos dias de votos por episódio ficam guardados.
 
 ## Se algo der errado
@@ -92,10 +92,10 @@ Outras opções do `config.json`:
 
 - `scripts/atualizar.py` baixa `title.ratings.tsv.gz` (votos), `title.basics.tsv.gz` (nomes e tipos) e `title.episode.tsv.gz` (episódios de cada série), guarda a foto do dia e calcula tudo. Filmes são medidos pelos próprios votos; séries, pelo episódio (o mais votado e o que mais ganhou votos no dia, guardados em `historico/series`).
 - Os votos de cada episódio ficam em `historico/episodios` no branch `dados`: o estado completo de hoje e do dia anterior, mais um arquivo por dia (35 dias) só com os episódios que ganharam votos.
-- A tendência desconta o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando. O “Disparando” também desconta: cada dia do último mês usado na comparação é ajustado ao movimento daquele dia.
+- A tendência desconta o movimento geral do IMDb em cada dia: se todo mundo ganha 60% mais votos no sábado, isso não conta como o título acelerando. A curva do normal também desconta: cada dia do último mês é ajustado ao movimento daquele dia.
 - `.github/workflows/teste-imdb.yml` é um teste manual que tenta abrir uma página de notas do IMDb pelos servidores do GitHub.
-- A comparação do “Disparando” usa os últimos 30 dias. Para lançamentos que entraram no histórico depois que ele começou, compara primeiro com títulos da mesma semana de vida (`historico/primeira_vez.tsv.gz` guarda o dia em que cada título entrou). Grupos com poucos títulos, como lançamentos gigantes, guardam os exemplos de cada dia por até um ano em `historico/comparacao`, para a comparação deles ficar mais precisa com o tempo.
-- `site/coleta.json` é a lista da contagem especial (divisão de notas de 1 a 10, coletada no seu PC): os 200 filmes e as 200 séries com mais votos no dia são coletados todo dia, os 100 primeiros aparecem, e quem já entrou e saiu passa para a coleta mensal (`historico/lista_coleta.tsv.gz`).
+- A idade usa a data de estreia buscada pelo coletor; sem ela, o dia em que o título apareceu nos dados (`historico/primeira_vez.tsv.gz` e, para episódios, `historico/episodios/primeira_vez.tsv.gz`); sem nenhuma das duas, o meio do ano de estreia. O normal de cada título em cada dia fica em `historico/esperado`.
+- `coleta.json` (no branch `dados`) é a lista da contagem especial (divisão de notas de 1 a 10, coletada no seu PC): todos os títulos que passaram no filtro e os 200 filmes e 200 séries com mais votos no dia são coletados todo dia; quem já entrou e saiu passa para a coleta mensal (`historico/lista_coleta.tsv.gz`). Ela também lista as datas de estreia que faltam.
 - O histórico fica no branch `dados` do repositório, um arquivo por dia, por até 120 dias. Ele é regravado num único commit, para o repositório não crescer sem parar.
-- `site/index.html` é a página; ela lê `dados.json`, gerado a cada atualização.
+- `site/index.html` é a página; ela lê `dados.json` e `periodo.json`, gerados a cada atualização.
 - `.github/workflows/atualizar.yml` é o agendamento diário.
